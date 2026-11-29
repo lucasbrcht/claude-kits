@@ -82,7 +82,7 @@ class HaStart(unittest.TestCase):
         self.config({"url": "http://192.0.2.10:8123/", "paket": "ha-mcp@9.1.2", "uvx": str(self.uvx)})
         argv, env = ha_start.startbefehl()
         self.assertEqual(argv, [str(self.uvx), "ha-mcp@9.1.2"])
-        self.assertEqual(ha_start.startbefehl(paket="ha-mcp@9.2.0")[0][1], "ha-mcp@9.2.0")
+        self.assertEqual(ha_start.startbefehl(paket="ha-mcp@9.3.0")[0][1], "ha-mcp@9.3.0")
         self.assertEqual(env["HOMEASSISTANT_URL"], "http://192.0.2.10:8123")
         self.assertEqual(env["HOMEASSISTANT_TOKEN"], GEHEIM)
         self.assertTrue(env["PATH"].startswith(str(self.tmp)))
@@ -206,7 +206,7 @@ class HaStart(unittest.TestCase):
         self.uvx.write_text(f"#!/bin/sh\nexec {sys.executable} -B {falsch}\n", encoding="utf-8")
         self.config({"url": "http://x:8123", "uvx": str(self.uvx)})
         with mock.patch("builtins.print") as ausgabe:
-            self.assertEqual(ha_start.main(["--rauchtest", "ha-mcp@9.2.0"]), 1)
+            self.assertEqual(ha_start.main(["--rauchtest", "ha-mcp@9.3.0"]), 1)
         zeilen = [c[0][0] for c in ausgabe.call_args_list]
         self.assertIn("Pflichtwerkzeuge fehlen", zeilen[0])
         self.assertIn("im Lesemodus sichtbar", zeilen[1])

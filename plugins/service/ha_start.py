@@ -43,13 +43,13 @@ UVX_ORTE = ("/opt/homebrew/bin/uvx", "/usr/local/bin/uvx", str(HEIM / ".local" /
 SECURITY = "/usr/bin/security"
 # Mit dem Rauchtest geprüfte Version, gilt ohne homeassistant.paket. Nie latest: Ein Update von ha-mcp kommt erst nach
 # dem Rauchtest ins Paket oder in die config.json.
-PAKET_STANDARD = "ha-mcp@9.2.0"
+PAKET_STANDARD = "ha-mcp@9.3.0"
 SCHLUESSELBUND_STANDARD = "homeassistant-claude"
 PAKET_RE = re.compile(r"ha-mcp@\d+\.\d+\.\d+")
 URL_RE = re.compile(r"https?://[A-Za-z0-9.\-\[\]:]+(?::\d+)?/?")
 DIENST_RE = re.compile(r"[A-Za-z0-9._-]{1,100}")
 WERT_RE = re.compile(r"[A-Za-z0-9_,.\- ]{0,500}")
-VERSION = "7.2.2"  # gleich der Version in .claude-plugin/plugin.json
+VERSION = "7.2.3"  # gleich der Version in .claude-plugin/plugin.json
 
 # Feste Vorgaben, homeassistant.optionen darf sie überschreiben.
 VORGABEN = {
@@ -111,7 +111,7 @@ def konfiguration() -> dict:
         raise Grund("homeassistant.url in der config.json ist keine Adresse wie http://<host>:8123.")
     paket = ha.get("paket", PAKET_STANDARD)
     if not isinstance(paket, str) or not PAKET_RE.fullmatch(paket):
-        raise Grund("homeassistant.paket in der config.json ist kein Paket mit fester Version wie ha-mcp@9.2.0.")
+        raise Grund("homeassistant.paket in der config.json ist kein Paket mit fester Version wie ha-mcp@9.3.0.")
     dienst = ha.get("schluesselbund", SCHLUESSELBUND_STANDARD)
     if not isinstance(dienst, str) or not DIENST_RE.fullmatch(dienst):
         raise Grund("homeassistant.schluesselbund in der config.json ist kein gültiger Name.")
@@ -300,7 +300,7 @@ def rauchtest(paket=None) -> int:
         print(f"Rauchtest nicht möglich: {g}")
         return 1
     if not PAKET_RE.fullmatch(paket):
-        print("Rauchtest nicht möglich: Paket mit fester Version angeben, etwa ha-mcp@9.2.0.")
+        print("Rauchtest nicht möglich: Paket mit fester Version angeben, etwa ha-mcp@9.3.0.")
         return 1
     ok = True
     for lesen in (False, True):

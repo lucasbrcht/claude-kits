@@ -2,6 +2,13 @@
 
 Je Version, was sich für Nutzer ändert. Behobene Rückmeldungen mit der Nummer des Issues.
 
+## v8.4.3 (29.11.2026)
+
+`service` 7.2.3, die anderen Plugins bleiben.
+
+- **Home Assistant (service):** ha-mcp 9.3.0 statt 9.2.0, mit dem Rauchtest geprüft (normal 77 Werkzeuge, lesend 40, Lesemodus wirkt). Gilt für Installationen ohne eigenes `homeassistant.paket` in der `config.json`. Wer dort eine Version festgelegt hat, trägt `ha-mcp@9.3.0` selbst ein.
+- **Update:** Claude einmal mit Cmd+Q beenden und neu öffnen.
+
 ## v8.4.2 (26.11.2026)
 
 `chat` 7.0.4, `service` 7.2.2, `basis` 8.1.2, `pflege` 7.1.5, Befunde aus dem Alltag: Ein WhatsApp-Entwurf kam erst im zweiten Anlauf an, eine Automation kam als Klickanleitung statt angelegt.
