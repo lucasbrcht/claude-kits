@@ -2,6 +2,16 @@
 
 Je Version, was sich für Nutzer ändert. Behobene Rückmeldungen mit der Nummer des Issues.
 
+## v8.4.4 (03.12.2026)
+
+`apple` 8.1.1, `office` 8.2.1, `service` 7.2.4, `basis` 8.1.3, Befunde aus dem Alltag: Am Telefon fragte Claude nach dem Kalender, statt den Termin anzulegen. Eine fertige PDF landete erst nach drei Rückfragen in der Ablage.
+
+- **Ablage für alles (office):** Der Skill `dateien` beschreibt die Ablage jetzt für jede Aufgabe, nicht nur für Arbeitskopien. Je Thema ein flacher Ordner in `Claude Personal` oder `Claude Work`, über Sessions wiederverwendet. Ohne Rückfrage hinein: Ergebnisse, Arbeitskopien, Quellen und was ein späterer Durchlauf zum Weiterbauen braucht. Ein Ergebnis wird überschrieben, Hilfsdateien gehören in den temporären Ordner der Session. Neue Ergebnisse ohne Office-Runden schreibt Claude direkt ins Thema. Einzelheiten in `references/ablage.md`, der Abschnitt zum Abbruch beim Übertragen steht jetzt in `references/uebertragen.md`.
+- **Roadbook (service):** Sticker-PDF und Wallpaper kommen ohne Rückfrage in die Ablage, Bereich privat, Thema wie das Event. Der Arbeitsordner bleibt im Scratchpad.
+- **Kalender ohne Mac (apple):** Fehlen die Werkzeuge (Telefon, Cloud), legt ein verbundener Kalender-Connector eigene Termine ohne Teilnehmer direkt im privaten Kalender an. Fehlt der Titel, wählt Claude einen kurzen und nennt ihn.
+- **Vorlage Profil (basis):** Neue Einrichtungen bekommen die Ablageregel mit Bereichen, Themen und dem Verbot für Hilfsdateien.
+- **Update:** Claude einmal mit Cmd+Q beenden und neu öffnen. Wer sein Profil aus einer älteren Vorlage hat, übernimmt die Ablageregel mit `/basis:kontext`.
+
 ## v8.4.3 (29.11.2026)
 
 `service` 7.2.3, die anderen Plugins bleiben.

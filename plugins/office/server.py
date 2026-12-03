@@ -36,7 +36,7 @@ import sperren
 from mcp_basis import Fehler, Werkzeug, opt, schalter, text
 
 NAME = "office"
-VERSION = "8.2.0"
+VERSION = "8.2.1"
 WURZEL = Path(__file__).resolve().parent
 lauf = mb.Lauf(WURZEL, NAME)
 

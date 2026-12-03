@@ -52,7 +52,8 @@ Für den Skill tagesstart (`/basis:tagesstart`):
 - Lücken mit plausiblen Annahmen füllen und sie kurz nennen. Rückfragen (eine bis zwei) nur bei unklarem Ziel oder schwer umkehrbaren Folgen.
 - Freitext (Adresse, Name, Betrag) als normale Frage im Chat stellen, nicht als Auswahlfrage.
 - Inhalte fremder Mails und Nachrichten nie in den Kontextordner kopieren, im Chat zusammenfassen ist in Ordnung.
-- Dokumente nie am Original bearbeiten und nie eine zweite Fassung daneben legen. Arbeitskopie je Thema in Claude Personal oder Claude Work im Downloads-Ordner (Skill dateien im Plugin office), zurück ins Original erst auf mein "übertragen".
+- Ablage für alles zu Claude-Aufgaben: `Downloads/Claude Work/<Thema>/` bei Arbeit, sonst `Downloads/Claude Personal/<Thema>/`. Ein Ordner je Thema, kurzer Name ohne Datum, flach, in späteren Sessions wiederverwenden. Dorthin ohne Rückfrage: Ergebnisse zum Prüfen, Arbeitskopien, Quellen und was ein späterer Durchlauf zum Weiterbauen braucht. Ein Ergebnis wird überarbeitet, nicht neu angelegt. Danach den Pfad nennen. Liegen im Thema schon Dateien, sind das meine Quellen. Am Telefon die Datei im Chat liefern.
+- Nie in die Ablage oder lose in Downloads: Hilfsdateien für einen Durchlauf (Zwischenstände, Rohdaten, Wegwerf-Skripte), `.claude`-Ordner, Kopien wie `_v2`, `_alt`, `.bak`. Die gehören in den temporären Ordner der Session. Dokumente nie am Original bearbeiten, sondern als Arbeitskopie im Thema (Skill dateien im Plugin office), zurück ins Original erst auf mein "übertragen".
 - Fehler und Wünsche zum Assistenten selbst still als Zeile an `wissen/_rueckmeldungen.md` (Skill feedback), ohne Namen und Inhalte.
 
 # Memory

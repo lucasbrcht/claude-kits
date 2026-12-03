@@ -83,7 +83,7 @@ Gelesen und geschrieben wird die `config.json` über `einstellungen` und `einste
 
 | Feld | Bedeutung |
 |---|---|
-| `ablage.privat`, `ablage.arbeit` | Ordner der Arbeitskopien, Standard `Claude Personal` und `Claude Work` im Downloads-Ordner von iCloud Drive (ohne iCloud Drive für Downloads in `~/Downloads`). Fehlt der Ordner, legt das erste `holen` ihn an. Ohne Arbeit `arbeit` leer |
+| `ablage.privat`, `ablage.arbeit` | Ordner der Ablage je Thema (Ergebnisse, Quellen, Arbeitskopien), Standard `Claude Personal` und `Claude Work` im Downloads-Ordner von iCloud Drive (ohne iCloud Drive für Downloads in `~/Downloads`). Fehlt der Ordner, legt das erste `holen` ihn an. Ohne Arbeit `arbeit` leer |
 | `suche.ordner` | Ordner, in denen `folien_finden` ohne eigenen `ordner` sucht |
 | `motor.gesperrt` | weitere Ordner, die der Motor weder lesen noch schreiben darf, etwa der Kontextordner. Ein falscher Eintrag bricht ab |
 | `motor.umgebung` | `FONTCONFIG_FILE` für LibreOffice, sonst Ersatzschriften |
