@@ -15,9 +15,10 @@ melden die Werkzeuge des Motors das mit einem kurzen Hinweis, die Grundstufe lä
 pdftoppm) läuft mit dem Python des Servers und startet die Programme selbst unter sandbox-exec.
 
 Eine config.json im Datenordner mit den Abschnitten ablage, motor und suche (Vorlage config.example.json). Gelesen und
-geschrieben wird sie über einstellungen und einstellungen_schreiben des Plugins apple (plugin office). Umzug aus 7.3:
-Fehlt ablage, übernimmt der Server beim Start den Abschnitt aus der config.json von apple, dazu ablage.json und
-ablage-sicherung/ aus dessen Datenordner (umzug). Danach liest er nur noch eigene Dateien.
+geschrieben wird sie über office_einstellungen und office_einstellungen_schreiben (seit 8.3, Dialog am Mac), das
+Plugin braucht dafür kein anderes. Fehlt sie beim Start, legt der Server sie mit der Ablage in ~/Claude an (erststart).
+Umzug aus 7.3: Fehlt ablage, übernimmt der Server beim Start den Abschnitt aus der config.json von apple, dazu
+ablage.json und ablage-sicherung/ aus dessen Datenordner (umzug). Danach liest er nur noch eigene Dateien.
 """
 from __future__ import annotations
 
@@ -36,14 +37,15 @@ import sperren
 from mcp_basis import Fehler, Werkzeug, opt, schalter, text
 
 NAME = "office"
-VERSION = "8.2.1"
+VERSION = "8.3.0"
+STANDARD_ABLAGE = "~/Claude"  # wie STANDARD_ORDNER in ablage.py
 WURZEL = Path(__file__).resolve().parent
 lauf = mb.Lauf(WURZEL, NAME)
 
 S = {"type": "string"}
 B = {"type": "boolean"}
-BEREICH = {"type": "string", "enum": ["privat", "arbeit"],
-           "description": "Ablage aus der config.json: privat (Claude Personal) oder arbeit (Claude Work)"}
+BEREICH = {"type": "string",
+           "description": "nur, wenn die Ablage Bereiche hat (arbeitskopie liste nennt sie), sonst weglassen"}
 SPRACHE_RE = re.compile(r"[a-z]{2,3}(-[A-Za-z]{2,4})?(-[A-Z]{2})?")  # wie in sprache.py
 
 
@@ -53,12 +55,10 @@ def d(typ: dict, beschreibung: str) -> dict:
 
 # ---------- Arbeitskopien ----------
 def bereich_thema(a: dict) -> list:
-    bereich, thema = text(a, "bereich", maximal=10), text(a, "thema", maximal=80)
-    if bereich not in ("privat", "arbeit"):
-        raise Fehler("bereich ist privat oder arbeit.")
+    bereich, thema = text(a, "bereich", maximal=30), text(a, "thema", maximal=80)
     if not thema:
         raise Fehler("thema fehlt (Ordner je Thema, ohne Datum).")
-    return [f"--bereich={bereich}", f"--thema={thema}"]
+    return [*opt("--bereich", bereich), f"--thema={thema}"]
 
 
 def arbeitskopie(a: dict) -> tuple:
@@ -70,7 +70,7 @@ def arbeitskopie(a: dict) -> tuple:
         daten, _cfg = einstellungen()
         return motor(MOTOR / "stand.py", ["zuruecknehmen", kopie, "--zustand", str(zwischenordner(daten) / "zustand")])
     if aktion == "liste":
-        return lauf("ablage.py", ["liste", *opt("--bereich", text(a, "bereich", maximal=10))])
+        return lauf("ablage.py", ["liste", *opt("--bereich", text(a, "bereich", maximal=30))])
     if aktion == "holen":
         original = text(a, "pfad", maximal=2000)
         if not original:
@@ -82,7 +82,9 @@ def arbeitskopie(a: dict) -> tuple:
         pfad = text(a, "pfad", maximal=2000)
         if pfad:
             return lauf("ablage.py", ["zeigen", *finder, "--", pfad])
-        return lauf("ablage.py", ["zeigen", *finder, *bereich_thema(a), "--", text(a, "datei", maximal=255)])
+        datei = text(a, "datei", maximal=255)
+        return lauf("ablage.py", ["zeigen", *finder, *opt("--bereich", text(a, "bereich", maximal=30)),
+                                  *opt("--thema", text(a, "thema", maximal=80)), *(["--", datei] if datei else [])])
     if aktion == "anlegen":
         return anlegen(a)
     raise Fehler("aktion ist holen, anlegen, liste, zeigen oder zuruecknehmen.")
@@ -220,9 +222,42 @@ def umzug(ziel: Path = None, quelle: Path = None) -> str:
         return ""
     ziel.mkdir(parents=True, exist_ok=True)
     kopiert = sum(_kopieren(quelle / name, ziel / name) for name in UEBERNEHMEN)
-    eigene["ablage"] = {k: v for k, v in block.items() if k in ("privat", "arbeit")}
+    eigene["ablage"] = {k: v for k, v in block.items() if isinstance(v, str) and not k.startswith("_")}
     mb._sicher_schreiben(ziel / "config.json", json.dumps(eigene, ensure_ascii=False, indent=2) + "\n")
     return f"office: Abschnitt ablage und {kopiert} Dateien der Arbeitskopien aus apple übernommen."
+
+
+def erststart(ziel: Path = None) -> str:
+    """Ohne config.json legt der Server eine mit der Ablage im Standardordner an: So laufen die Werkzeuge gleich nach
+    der Installation, ohne Einrichtung und ohne andere Plugins. Wie umzug nur im Betrieb oder mit ziel."""
+    if ziel is None:
+        if os.environ.get(mb.UMGEBUNG, "").strip():
+            return ""
+        ziel = mb.APP_DATEN / NAME
+    if ziel.is_symlink() or (ziel / "config.json").exists() or (ziel / "config.json").is_symlink():
+        return ""
+    mb._sicher_schreiben(ziel / "config.json", json.dumps({"ablage": {"ordner": STANDARD_ABLAGE}}, indent=2) + "\n")
+    return f"office: config.json mit der Ablage in {STANDARD_ABLAGE} angelegt."
+
+
+# ---------- Einstellungen ----------
+def vorlage() -> dict:
+    return json.loads((WURZEL / "config.example.json").read_text(encoding="utf-8"))
+
+
+def office_einstellungen(a: dict) -> tuple:
+    """config.json von office zeigen, mit den Abschnitten der Vorlage, die noch fehlen."""
+    code, aus = mb.einstellungen_zeigen(NAME, vorlage())
+    return code, aus + f"\nAblage ohne Eintrag: {STANDARD_ABLAGE}"
+
+
+def office_einstellungen_schreiben(a: dict) -> tuple:
+    """Ganze Abschnitte (ablage, motor, suche) der config.json von office ersetzen, Dialog am Mac vorher."""
+    return mb.einstellungen_schreiben(NAME, a.get("werte"), vorlage())
+
+
+def einstellungen_dialog(a: dict) -> str:
+    return mb.einstellungen_vorschau({**a, "plugin": NAME})
 
 
 # ---------- Motor ----------
@@ -271,7 +306,7 @@ def motor_python(daten: Path) -> Path:
     if os.access(py, os.X_OK):
         return py
     venv = daten / ".venv"
-    raise Fehler(f"Motor nicht eingerichtet, es fehlt {py}. Die Einrichtung (/basis:einrichten) bietet ihn an, oder "
+    raise Fehler(f"Motor nicht eingerichtet, es fehlt {py}. Ablauf im Skill dateien (references/einrichten.md), oder "
                  f"im Terminal: brew install python@3.12 poppler, brew install --cask libreoffice, python3.12 -m venv "
                  f"\"{venv}\", dann \"{venv}/bin/pip\" install python-pptx openpyxl lxml defusedxml. Arbeitskopien, "
                  f"Übertragen und sprache gehen auch ohne Motor.")
@@ -298,15 +333,15 @@ def zwischenordner(daten: Path) -> Path:
 
 
 def ablage_orte(cfg: dict) -> list:
-    """Ordner der Ablage (privat, arbeit), aufgelöst, nur vorhandene und ohne Verweis."""
+    """Ordner der Ablage wie in ablage.py (ordner und Bereiche, ohne Eintrag STANDARD_ABLAGE), aufgelöst, nur
+    vorhandene und ohne Verweis."""
     block = cfg.get("ablage") if isinstance(cfg.get("ablage"), dict) else {}
+    werte = [w.strip() for k, w in block.items() if not k.startswith("_") and isinstance(w, str) and w.strip()]
     orte = []
-    for bereich in ("privat", "arbeit"):
-        wert = block.get(bereich)
-        if isinstance(wert, str) and wert.strip():
-            pfad = Path(os.path.expanduser(wert.strip()))
-            if pfad.is_absolute() and pfad.is_dir() and not pfad.is_symlink():
-                orte.append(os.path.realpath(str(pfad)))
+    for wert in werte or [str(mb.HEIM / STANDARD_ABLAGE[2:])]:
+        pfad = Path(os.path.expanduser(wert))
+        if pfad.is_absolute() and pfad.is_dir() and not pfad.is_symlink():
+            orte.append(os.path.realpath(str(pfad)))
     return orte
 
 
@@ -551,6 +586,15 @@ WERKZEUGE = [
              {"bereich": BEREICH, "thema": d(S, "Themen-Ordner der Arbeitskopie"),
               "datei": d(S, "Dateiname der Arbeitskopie")},
              arbeitskopie_uebertragen, pflicht=("bereich", "thema", "datei"), zeit=170, vorschau=uebertragen_vorschau),
+    Werkzeug("office_einstellungen", "Einstellungen office",
+             "Zeigt die config.json von office (Ablage, Suchordner, Motor) und die Vorlage für fehlende Abschnitte.",
+             "lesen", {}, office_einstellungen),
+    Werkzeug("office_einstellungen_schreiben", "Einstellungen office schreiben",
+             "Ersetzt ganze Abschnitte der config.json von office (ablage, suche, motor), andere bleiben. Dialog am "
+             "Mac. Nur auf Wunsch des Nutzers, etwa einen anderen Ort für die Ablage.", "nachfrage",
+             {"werte": d({"type": "object"}, "{Abschnitt: ganzer neuer Inhalt}, etwa {\"ablage\": {\"ordner\": "
+                                             "\"~/Claude\"}}")},
+             office_einstellungen_schreiben, pflicht=("werte",), vorschau=einstellungen_dialog),
     Werkzeug("sprache", "Sprache prüfen",
              "Sprache aller Textstellen einer Arbeitskopie (.pptx, .docx) auf die Sprache der Präsentation oder eine "
              "angegebene setzen, mit pruefen nur zeigen. Nur Dateien in der Ablage.", "schreiben",
@@ -625,10 +669,11 @@ def server() -> mb.Server:
 
 
 if __name__ == "__main__":
-    try:
-        meldung = umzug()
-    except (OSError, Fehler) as e:  # der Umzug darf den Server nie aufhalten, der nächste Start versucht es erneut
-        meldung = f"office: Umzug aus apple nicht möglich ({getattr(e, 'strerror', None) or e})."
-    if meldung:
-        print(meldung, file=sys.stderr)
+    for schritt in (umzug, erststart):
+        try:
+            meldung = schritt()
+        except (OSError, Fehler) as e:  # darf den Server nie aufhalten, der nächste Start versucht es erneut
+            meldung = f"office: {schritt.__name__} nicht möglich ({getattr(e, 'strerror', None) or e})."
+        if meldung:
+            print(meldung, file=sys.stderr)
     server().starten()

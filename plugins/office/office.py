@@ -2,10 +2,10 @@
 """Vorschau und Nachrechnen mit LibreOffice für die Werkzeuge office_vorschau und excel_fertig des Plugins office.
 
 Aufruf (für den Server, Python ab 3.9, nur Standardbibliothek):
-  office.py pdf --bereich=B --thema=T [--seiten=3,5] [--dry-run] -- <Datei im Thema>
+  office.py pdf [--bereich=B] --thema=T [--seiten=3,5] [--dry-run] -- <Datei im Thema>
       PDF einer Office-Datei aus der Ablage in den Zwischenordner (<Datenordner>/zwischen/vorschau), mit seiten die
       Seiten auch als PNG daneben (pdftoppm). Ein PDF aus der Ablage wird nur kopiert und in Bilder zerlegt.
-  office.py nachrechnen --bereich=B --thema=T -- <Mappe im Thema>
+  office.py nachrechnen [--bereich=B] --thema=T -- <Mappe im Thema>
       Rechnet eine Kopie der Mappe mit LibreOffice nach und nennt Fehler je Zelle (#DIV/0!, #REF!, #NAME? und
       andere). Die Arbeitskopie bleibt unverändert, Excel rechnet beim Öffnen selbst.
 Nie in die Ablage: PDF und Bilder gehen nur in den Zwischenordner.
@@ -88,7 +88,10 @@ class Ablehnung(Exception):
 
 # ---------- Orte ----------
 def lade_config() -> dict:
-    return kit_basis.lade_config(DATEN_DIR / "config.json", folge=FOLGE)
+    pfad = DATEN_DIR / "config.json"
+    if not pfad.exists() and not pfad.is_symlink():
+        return {}  # Ablage im Standardordner, Motor ohne eigene Sperren
+    return kit_basis.lade_config(pfad, folge=FOLGE)
 
 
 def ordner_oeffnen(name, dir_fd=None, anlegen: bool = False) -> int:
@@ -105,7 +108,9 @@ def eingabe(cfg: dict, bereich: str, thema: str, datei: str, formate: set) -> in
     """Deskriptor einer Datei im Themen-Ordner der Ablage, jeder Teil ohne Folgen von Verweisen geöffnet."""
     orte = ablage.ablage(cfg)
     if bereich not in orte:
-        raise Ablehnung(f"bereich {bereich!r}: in der config.json ist dafür keine Ablage eingetragen.")
+        namen = ", ".join(n for n in orte if n)
+        raise Ablehnung(f"Die Ablage hat Bereiche, bereich angeben: {namen}." if not bereich else
+                        f"Bereich {bereich} gibt es nicht." + (f" Vorhanden: {namen}." if namen else ""))
     thema, datei = thema.strip(), datei.strip()
     if not ablage.THEMA_RE.fullmatch(thema) or thema.startswith("."):
         raise Ablehnung(f"thema {thema!r} ist kein Ordnername.")
@@ -552,8 +557,8 @@ def main(argv=None) -> int:
     except SystemExit:
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2
-    if len(nach) != 1 or not a.bereich or not a.thema:
-        print(f"bereich, thema und hinter -- genau eine Datei angeben. {FOLGE}", file=sys.stderr)
+    if len(nach) != 1 or not a.thema:
+        print(f"thema und hinter -- genau eine Datei angeben. {FOLGE}", file=sys.stderr)
         return 2
     try:
         cfg = lade_config()

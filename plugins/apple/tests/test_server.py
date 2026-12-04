@@ -328,7 +328,7 @@ class Einrichtung(unittest.TestCase):
             self.assertEqual(cfg["motor"]["gesperrt"], ["~/Claude Kits/kontext"])
             fehler, aus = self.rufe("einstellungen", {"plugin": "office"})
         self.assertFalse(fehler)
-        self.assertIn("Downloads-Ordner für ablage", aus)
+        self.assertNotIn("Downloads-Ordner", aus)  # 8.3: den Ort der Ablage nennt office selbst
         self.assertIn("Downloads-Ordner für pdf", self.rufe("einstellungen", {})[1])
         self.assertIn("gibt es nicht", self.rufe("einstellungen_schreiben", {"werte": {"ablage": {}}})[1])
 

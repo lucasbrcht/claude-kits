@@ -17,7 +17,7 @@ Eine Vorschau als PDF oder Bild macht `office_vorschau` (Skill `folien`), nur we
 
 ## Regeln
 
-- Erst holen: Beide Werkzeuge nehmen `bereich`, `thema` und `datei` einer Arbeitskopie aus `arbeitskopie` mit `aktion` holen. Nie am Original arbeiten. Scheitert ein Werkzeug, den Fehler zeigen, nicht mit Varianten wiederholen. Meldet es, dass der Motor fehlt, den Hinweis weitergeben.
+- Erst holen: Beide Werkzeuge nehmen `thema` und `datei` (mit `bereich`, wenn die Ablage Bereiche hat) einer Arbeitskopie aus `arbeitskopie` mit `aktion` holen. Nie am Original arbeiten. Scheitert ein Werkzeug, den Fehler zeigen, nicht mit Varianten wiederholen. Meldet es, dass der Motor fehlt, den Hinweis weitergeben.
 - **Excel öffnet nie zwei Mappen gleichen Namens zugleich.** Die Arbeitskopie heißt wie das Original: Ist das Original offen, den Nutzer bitten, es zu schließen, bevor er die Arbeitskopie öffnet.
 - Ist die Arbeitskopie in Excel offen, schreibt `excel_skript` nichts: den Nutzer bitten, das Fenster zu schließen. Gespeicherte Änderungen von ihm bleiben in der Arbeitskopie und sind der Stand für die nächste Runde.
 - **Jede Runde beginnt mit dem aktuellen Stand der Arbeitskopie, frisch gelesen** (`excel_skript` nur lesend, nie ein Stand aus dem Chat oder einem früheren Skript). Hat der Nutzer die Mappe seit deiner letzten Runde geändert (VON HAND in der Ausgabe), sind diese Änderungen gewollt: Farben, Formate, Tabellenformat und Bänderung, gelöschte Zeilen bleiben, wie er sie gelassen hat.

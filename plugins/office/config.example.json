@@ -1,9 +1,9 @@
 {
-  "_hinweis": "Vorlage für config.json im Datenordner ~/Library/Application Support/Claude Kits/office/: kopieren nach config.json und die Werte prüfen. config.json ist persönlich und steht nicht im Git. Ein Abschnitt je Bereich, die Skripte lesen nur ihren. Optional ganz oben mcp_nur_lesen: true oder eine Liste von Instanzen wie [\"arbeit\"], dann bietet der Server dort nur Werkzeuge zum Lesen an. In Cowork schreibt die Einrichtung die Abschnitte mit dem Werkzeug einstellungen_schreiben des Plugins apple (plugin office). Fehlt ablage beim ersten Start, übernimmt der Server den Abschnitt aus der config.json von apple (Umzug aus 7.3).",
+  "_hinweis": "Vorlage für config.json im Datenordner ~/Library/Application Support/Claude Kits/office/. Fehlt config.json, legt der Server beim ersten Start eine mit der Ablage in ~/Claude an. Ändern mit dem Werkzeug office_einstellungen_schreiben (Dialog am Mac) oder von Hand. config.json ist persönlich und steht nicht im Git. Ein Abschnitt je Bereich, die Skripte lesen nur ihren. Optional ganz oben mcp_nur_lesen: true oder eine Liste von Instanzen, dann bietet der Server dort nur Werkzeuge zum Lesen an.",
   "ablage": {
-    "_hinweis": "ablage.py für arbeitskopie, arbeitskopie_uebertragen und sprache. Arbeitskopien von Dokumenten liegen hier je Thema in einem Ordner, nie neben dem Original. privat und arbeit sind je ein Ordner (absolut oder mit ~), fehlt er, legt das erste holen ihn an. Standard im Downloads-Ordner von iCloud Drive, ohne iCloud Drive für Downloads in ~/Downloads (die Einrichtung prüft das). Ohne Arbeit arbeit leer lassen.",
-    "privat": "~/Library/Mobile Documents/com~apple~CloudDocs/Downloads/Claude Personal",
-    "arbeit": "~/Library/Mobile Documents/com~apple~CloudDocs/Downloads/Claude Work"
+    "_hinweis": "ablage.py für arbeitskopie, arbeitskopie_uebertragen und sprache. Arbeitskopien und Ergebnisse liegen hier je Thema in einem Ordner, nie neben dem Original. ordner ist die Ablage (absolut oder mit ~), ohne Eintrag ~/Claude. Weitere Einträge mit eigenem Namen (Kleinbuchstaben, Ziffern, - und _) und Ordner sind Bereiche, dann nennt jeder Aufruf seinen bereich. Fehlt ein Ordner, legt das erste holen ihn an. aufbewahren_tage: Themen ohne Änderung seit so vielen Tagen meldet liste zum Aufräumen, ältere Sicherungen übertragener Originale im Datenordner fallen weg, 0 schaltet beides ab.",
+    "ordner": "~/Claude",
+    "aufbewahren_tage": 90
   },
   "motor": {
     "_hinweis": "Motor für folien_*, excel_* und office_vorschau: Skripte mit python3.12 aus .venv im Datenordner (python-pptx, openpyxl, lxml), LibreOffice und pdftoppm. Alle laufen unter sandbox-exec ohne Netz und schreiben nur in der Ablage, im Zwischenordner (Datenordner/zwischen) und in Temp. gesperrt: weitere Ordner, die der Motor weder lesen noch schreiben darf, absolut oder mit ~, etwa der Kontextordner. Die Datenordner von Mail, Nachrichten, Kalender, Notizen, Erinnerungen, Kontakten, WhatsApp, Schlüsselbund und der anderen Plugins sind immer gesperrt. umgebung ergänzt LibreOffice um FONTCONFIG_FILE (sonst Ersatzschriften). pptx_validate: Pfad zu validate.py aus dem Skill pptx von Anthropic für die XSD-Prüfung. Leer sucht der Server den Skill, den Cowork am Mac ablegt, aus schaltet die XSD-Prüfung ab. Sie braucht defusedxml in der .venv.",
@@ -17,7 +17,7 @@
     "_hinweis": "folien_finden sucht ohne ordner in diesen Ordnern nach Decks, absolut oder mit ~, nur vorhandene zählen. Etwa der Ordner mit den Projektunterlagen, der von OneDrive oder SharePoint synchronisierte Ordner und Downloads.",
     "ordner": [
       "~/Documents",
-      "~/Library/Mobile Documents/com~apple~CloudDocs/Downloads"
+      "~/Downloads"
     ]
   }
 }

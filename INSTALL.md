@@ -211,7 +211,7 @@ Mac mit Intel-Prozessor: `/opt/homebrew` durch `/usr/local` ersetzen. Welche Ord
 | Seitenleiste > Plugins oder Anpassen | die Plugins aus dem Marketplace | Das Paket ist öffentlich, deine Daten sind nicht darin |
 | `~/Claude Kits/kontext/` | dein Kontext: Profil, Personen, Vorlieben, Prüfliste | nur du, nur auf diesem Mac |
 | `~/Library/Application Support/Claude Kits/<plugin>/` | Einstellungen je Plugin (`apple`, `chat`, `office`, `service`): `config.json`, Stilprofile in `style/`, bei `apple` die `.venv` aus Schritt 1, bei `office` die `.venv` des Motors und die Herkunft der Arbeitskopien | nur du, nur auf diesem Mac |
-| `Claude Personal` und `Claude Work` im Downloads-Ordner | Ablage je Thema für alles zu einer Aufgabe: Ergebnisse, Quellen, Arbeitskopien, PDFs | nur du, mit iCloud Drive auch auf deinen anderen Geräten |
+| Ablage, Standard `~/Claude`, Ort und Bereiche frei wählbar | Ablage je Thema für alles zu einer Aufgabe: Ergebnisse, Quellen, Arbeitskopien, PDFs | nur du, auf diesem Mac. Liegt sie in einem Ordner, den ein Cloud-Dienst abgleicht, auch dort |
 | Instructions for Claude, Memory, Projekte | dein Claude-Konto | nur du |
 
 ## Entfernen

@@ -25,16 +25,17 @@ import server  # noqa: E402
 
 # Werkzeuge des Servers office allein, getrennt von der Grenze über apple und chat (Plan 8.0): 3 in der Grundstufe,
 # 7 mit dem Motor (folien_finden, folien_lesen, folien_pruefen, folien_aendern, excel_skript, excel_fertig,
-# office_vorschau), Entscheidung des Betreuers vom 19.11.2026
-GRENZE_OFFICE = 10
+# office_vorschau), Entscheidung des Betreuers vom 19.11.2026. Seit 8.3 dazu office_einstellungen und
+# office_einstellungen_schreiben: office lässt sich ohne andere Plugins einrichten.
+GRENZE_OFFICE = 12
 # Je Skript, was nur ein Werkzeug der Stufe nachfrage übergeben darf
 VERBOTEN_OHNE_NACHFRAGE = {"ablage.py": ("--ausfuehren",), "sprache.py": ("--ausfuehren",),
                            "office.py": ("--ausfuehren",)}
-NACHFRAGE = {"arbeitskopie_uebertragen"}
-GRUND = {"arbeitskopie", "arbeitskopie_uebertragen", "sprache"}
+NACHFRAGE = {"arbeitskopie_uebertragen", "office_einstellungen_schreiben"}
+GRUND = {"arbeitskopie", "arbeitskopie_uebertragen", "sprache", "office_einstellungen", "office_einstellungen_schreiben"}
 MOTOR = {"folien_finden", "folien_lesen", "folien_pruefen", "folien_aendern", "excel_skript", "excel_fertig",
          "office_vorschau"}
-LESEN = {"folien_finden", "folien_lesen", "folien_pruefen"}
+LESEN = {"folien_finden", "folien_lesen", "folien_pruefen", "office_einstellungen"}
 
 
 class Aufnahme:
@@ -112,29 +113,33 @@ class Argumente(unittest.TestCase):
 
     def test_arbeitskopie(self):
         self.assertEqual(self.rufe("arbeitskopie", {"aktion": "liste"})[2][:2], ("ablage.py", ["liste"]))
-        self.assertEqual(self.rufe("arbeitskopie", {"aktion": "holen", "bereich": "privat", "thema": "Reise",
+        self.assertEqual(self.rufe("arbeitskopie", {"aktion": "holen", "bereich": "intern", "thema": "Reise",
                                                     "pfad": "/sessions/a/mnt/Docs/x.docx"})[2][1],
-                         ["holen", "--bereich=privat", "--thema=Reise", "--", "/sessions/a/mnt/Docs/x.docx"])
-        self.assertEqual(self.rufe("arbeitskopie", {"aktion": "zeigen", "bereich": "arbeit", "thema": "T",
+                         ["holen", "--bereich=intern", "--thema=Reise", "--", "/sessions/a/mnt/Docs/x.docx"])
+        self.assertEqual(self.rufe("arbeitskopie", {"aktion": "zeigen", "bereich": "kunden", "thema": "T",
                                                     "datei": "a.pptx", "finder": True})[2][1],
-                         ["zeigen", "--finder", "--bereich=arbeit", "--thema=T", "--", "a.pptx"])
+                         ["zeigen", "--finder", "--bereich=kunden", "--thema=T", "--", "a.pptx"])
         self.assertEqual(self.rufe("arbeitskopie", {"aktion": "zeigen", "pfad": "/x/a.pdf"})[2][1],
                          ["zeigen", "--", "/x/a.pdf"])
-        for falsch in ({"aktion": "holen", "bereich": "arbeit", "thema": "T"},
-                       {"aktion": "holen", "bereich": "firma", "thema": "T", "pfad": "/x"},
+        # 8.3: bereich ist frei benannt und ohne Bereiche in der Ablage weggelassen
+        self.assertEqual(self.rufe("arbeitskopie", {"aktion": "holen", "thema": "Reise", "pfad": "/x/a.docx"})[2][1],
+                         ["holen", "--thema=Reise", "--", "/x/a.docx"])
+        self.assertEqual(self.rufe("arbeitskopie", {"aktion": "zeigen", "finder": True})[2][1], ["zeigen", "--finder"])
+        for falsch in ({"aktion": "holen", "bereich": "kunden", "thema": "T"},
+                       {"aktion": "holen", "bereich": "firma", "pfad": "/x"},
                        {"aktion": "uebertragen"}):
             self.assertTrue(self.rufe("arbeitskopie", falsch)[0], falsch)
         _f, _a, (skript, argv, _) = self.rufe("arbeitskopie_uebertragen",
-                                              {"bereich": "arbeit", "thema": "T", "datei": "a.pptx"})
-        self.assertEqual(argv, ["--ausfuehren", "uebertragen", "--bereich=arbeit", "--thema=T", "--", "a.pptx"])
+                                              {"bereich": "kunden", "thema": "T", "datei": "a.pptx"})
+        self.assertEqual(argv, ["--ausfuehren", "uebertragen", "--bereich=kunden", "--thema=T", "--", "a.pptx"])
 
     def test_sprache(self):
-        self.assertEqual(self.rufe("sprache", {"bereich": "arbeit", "thema": "T", "datei": "a.pptx"})[2][:2],
-                         ("sprache.py", ["--bereich=arbeit", "--thema=T", "--", "a.pptx"]))
-        self.assertEqual(self.rufe("sprache", {"pfad": "/sessions/a/mnt/Downloads/Claude Work/T/a.pptx",
+        self.assertEqual(self.rufe("sprache", {"bereich": "kunden", "thema": "T", "datei": "a.pptx"})[2][:2],
+                         ("sprache.py", ["--bereich=kunden", "--thema=T", "--", "a.pptx"]))
+        self.assertEqual(self.rufe("sprache", {"pfad": "/sessions/a/mnt/Ablage/Kunden/T/a.pptx",
                                                "sprache": "en-US", "pruefen": True})[2][1],
-                         ["--sprache=en-US", "--pruefen", "--", "/sessions/a/mnt/Downloads/Claude Work/T/a.pptx"])
-        for falsch in ({}, {"bereich": "arbeit", "thema": "T"}, {"datei": "a.pptx"},
+                         ["--sprache=en-US", "--pruefen", "--", "/sessions/a/mnt/Ablage/Kunden/T/a.pptx"])
+        for falsch in ({}, {"bereich": "kunden", "thema": "T"}, {"datei": "a.pptx"},
                        {"pfad": "/x/a.pptx", "sprache": "--ausfuehren"}, {"pfad": "/x/a.pptx", "sprache": "deutsch"}):
             fehler, _aus, aufruf = self.rufe("sprache", falsch)
             self.assertTrue(fehler, falsch)
@@ -142,18 +147,19 @@ class Argumente(unittest.TestCase):
 
     def test_ohne_nachfrage_nie_ausfuehren(self):
         beispiele = {
-            "arbeitskopie": {"aktion": "holen", "bereich": "arbeit", "thema": "--ausfuehren", "pfad": "--ausfuehren",
+            "arbeitskopie": {"aktion": "holen", "bereich": "kunden", "thema": "--ausfuehren", "pfad": "--ausfuehren",
                              "neu": True},
-            "sprache": {"bereich": "arbeit", "thema": "--ausfuehren", "datei": "--ausfuehren"},
+            "sprache": {"bereich": "kunden", "thema": "--ausfuehren", "datei": "--ausfuehren"},
             "folien_finden": {"begriffe": ["--ausfuehren"], "ordner": "/tmp"},
             "folien_lesen": {"datei": "/x/--ausfuehren.pptx"},
             "folien_pruefen": {"datei": "/x/a.pptx", "original": "/x/--ausfuehren.pptx"},
-            "folien_aendern": {"bereich": "arbeit", "thema": "--ausfuehren", "datei": "a.pptx",
+            "folien_aendern": {"bereich": "kunden", "thema": "--ausfuehren", "datei": "a.pptx",
                                "liste": {"aenderungen": []}},
-            "excel_skript": {"bereich": "arbeit", "thema": "--ausfuehren", "datei": "a.xlsx", "code": "print(1)"},
-            "excel_fertig": {"bereich": "arbeit", "thema": "--ausfuehren", "datei": "a.xlsx", "nachrechnen": True},
-            "office_vorschau": {"bereich": "arbeit", "thema": "--ausfuehren", "datei": "--ausfuehren.pptx",
-                                "seiten": "1"}}
+            "excel_skript": {"bereich": "kunden", "thema": "--ausfuehren", "datei": "a.xlsx", "code": "print(1)"},
+            "excel_fertig": {"bereich": "kunden", "thema": "--ausfuehren", "datei": "a.xlsx", "nachrechnen": True},
+            "office_vorschau": {"bereich": "kunden", "thema": "--ausfuehren", "datei": "--ausfuehren.pptx",
+                                "seiten": "1"},
+            "office_einstellungen": {}}
         motor = []
         with tempfile.TemporaryDirectory() as t, mock.patch.dict(os.environ, {mb.UMGEBUNG: t}), \
                 mock.patch.object(server, "motor", lambda datei, args, zeit=0: (motor.append(list(args)), (0, "ok"))[1]):
@@ -174,7 +180,7 @@ class Argumente(unittest.TestCase):
     def test_uebertragen_ohne_dialog_nie(self):
         with mock.patch.dict(os.environ, {"KITS_DIALOG": "nein"}):
             fehler, aus, aufruf = self.rufe("arbeitskopie_uebertragen",
-                                            {"bereich": "arbeit", "thema": "T", "datei": "a.pptx"})
+                                            {"bereich": "kunden", "thema": "T", "datei": "a.pptx"})
         self.assertTrue(fehler)
         self.assertNotIn("--ausfuehren", [a for _s, argv, _t in self.auf.aufrufe for a in argv])
         self.assertIn("Nicht ausgeführt", aus)
@@ -182,11 +188,11 @@ class Argumente(unittest.TestCase):
     def test_uebertragen_vorschau(self):
         with mock.patch.object(server, "lauf", lambda *a, **k: (0, "Arbeitskopie: /a/T/a.pptx\n"
                                                                      "Original: /cloud/Team/Vertrieb/a.pptx")):
-            text = server.uebertragen_vorschau({"bereich": "arbeit", "thema": "T", "datei": "a.pptx"})
+            text = server.uebertragen_vorschau({"bereich": "kunden", "thema": "T", "datei": "a.pptx"})
         self.assertEqual(text, "Datei: a.pptx\nNach: Vertrieb\nThema: T\nErsetzt den Inhalt des Originals, andere sehen es")
 
     def test_uebertragen_vorschau_geteilter_ordner(self):
-        args = {"bereich": "arbeit", "thema": "T", "datei": "a.pptx"}
+        args = {"bereich": "kunden", "thema": "T", "datei": "a.pptx"}
         for original in ("/Users/x/Library/CloudStorage/OneDrive-Firma/Team/a.pptx",
                          "/Users/x/Library/CloudStorage/SharePoint-Bibliothek/Team/a.pptx",
                          "/Users/x/OneDrive - Firma/Team/a.pptx"):
@@ -208,7 +214,7 @@ class Argumente(unittest.TestCase):
         with mock.patch.object(server, "lauf", lambda *a, **k: (0, "Original: /Users/x/Library/CloudStorage/OD/a.pptx")), \
                 mock.patch.object(mb, "bestaetigen", lambda t: (gezeigt.append(t), (False, "abgelehnt"))[1]):
             fehler, _aus = mb.Server("office", "t", server.WERKZEUGE).aufrufen(
-                "arbeitskopie_uebertragen", {"bereich": "arbeit", "thema": "T", "datei": "a.pptx"})
+                "arbeitskopie_uebertragen", {"bereich": "kunden", "thema": "T", "datei": "a.pptx"})
         self.assertTrue(fehler)
         self.assertIn("Achtung: Shared Folder", gezeigt[0])
 
@@ -224,7 +230,7 @@ class Umzug(unittest.TestCase):
         (self.apple / "ablage-sicherung" / "abc123").mkdir(parents=True)
         (self.apple / "config.json").write_text(json.dumps(
             {"mail": {"accounts": ["Privat"]},
-             "ablage": {"_hinweis": "alt", "privat": "~/Downloads/Claude Personal", "arbeit": "~/Downloads/Claude Work"}}))
+             "ablage": {"_hinweis": "alt", "intern": "~/Ablage/Intern", "kunden": "~/Ablage/Kunden"}}))
         (self.apple / "ablage.json").write_text('{"kopien": {"/k/T/a.pptx": {"original": "/o/a.pptx"}}}')
         (self.apple / "ablage-sicherung" / "abc123" / "a.pptx").write_bytes(b"PK alt")
         (self.apple / "ablage-sicherung" / "verweis").symlink_to(self.apple / "config.json")
@@ -233,7 +239,7 @@ class Umzug(unittest.TestCase):
         meldung = server.umzug(self.office, self.apple)
         self.assertIn("ablage", meldung)
         cfg = json.loads((self.office / "config.json").read_text())
-        self.assertEqual(cfg, {"ablage": {"privat": "~/Downloads/Claude Personal", "arbeit": "~/Downloads/Claude Work"}})
+        self.assertEqual(cfg, {"ablage": {"intern": "~/Ablage/Intern", "kunden": "~/Ablage/Kunden"}})
         self.assertEqual((self.office / "ablage.json").read_text(), (self.apple / "ablage.json").read_text())
         self.assertEqual((self.office / "ablage-sicherung" / "abc123" / "a.pptx").read_bytes(), b"PK alt")
         self.assertFalse((self.office / "ablage-sicherung" / "verweis").exists())  # Verweise bleiben liegen
@@ -249,9 +255,9 @@ class Umzug(unittest.TestCase):
         self.assertEqual(cfg["motor"], {"aus": True})
         self.assertIn("ablage", cfg)
         self.assertEqual((self.office / "ablage.json").read_text(), '{"kopien": {}}')  # Vorhandenes bleibt
-        (self.office / "config.json").write_text(json.dumps({"ablage": {"privat": "/eigen"}}))
+        (self.office / "config.json").write_text(json.dumps({"ablage": {"intern": "/eigen"}}))
         self.assertEqual(server.umzug(self.office, self.apple), "")
-        self.assertEqual(json.loads((self.office / "config.json").read_text()), {"ablage": {"privat": "/eigen"}})
+        self.assertEqual(json.loads((self.office / "config.json").read_text()), {"ablage": {"intern": "/eigen"}})
 
     def test_nichts_zu_tun(self):
         (self.apple / "config.json").write_text(json.dumps({"mail": {}}))
@@ -259,14 +265,77 @@ class Umzug(unittest.TestCase):
         self.assertFalse(self.office.exists())
         self.office.mkdir()
         (self.office / "config.json").write_text("{kaputt")
-        (self.apple / "config.json").write_text(json.dumps({"ablage": {"privat": "/p"}}))
+        (self.apple / "config.json").write_text(json.dumps({"ablage": {"intern": "/p"}}))
         self.assertEqual(server.umzug(self.office, self.apple), "")
         self.assertEqual((self.office / "config.json").read_text(), "{kaputt")
 
     def test_tests_beruehren_nie_echte_ordner(self):
         with mock.patch.dict(os.environ, {mb.UMGEBUNG: str(self.office)}):
             self.assertEqual(server.umzug(), "")
+            self.assertEqual(server.erststart(), "")
         self.assertFalse(self.office.exists())
+
+
+class Erststart(unittest.TestCase):
+    """8.3: Ohne config.json legt der Server eine mit der Ablage ~/Claude an, office läuft ohne Einrichtung."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.ordner = Path(tmp.name) / "office"
+
+    def test_legt_standard_an(self):
+        self.assertIn("~/Claude", server.erststart(self.ordner))
+        self.assertEqual(json.loads((self.ordner / "config.json").read_text()), {"ablage": {"ordner": "~/Claude"}})
+        self.assertEqual(server.erststart(self.ordner), "")  # danach nichts mehr
+
+    def test_vorhandenes_bleibt(self):
+        self.ordner.mkdir()
+        (self.ordner / "config.json").write_text("{kaputt")
+        self.assertEqual(server.erststart(self.ordner), "")
+        self.assertEqual((self.ordner / "config.json").read_text(), "{kaputt")
+
+    def test_umzug_vor_erststart(self):
+        """Erst der Umzug aus apple, dann der Standard: Eine alte Ablage geht nicht verloren."""
+        apple = self.ordner.parent / "apple"
+        apple.mkdir()
+        (apple / "config.json").write_text(json.dumps({"ablage": {"projekte": "/p", "_hinweis": "x", "zahl": 3}}))
+        server.umzug(self.ordner, apple)
+        self.assertEqual(server.erststart(self.ordner), "")
+        self.assertEqual(json.loads((self.ordner / "config.json").read_text()), {"ablage": {"projekte": "/p"}})
+
+
+class Einstellungen(unittest.TestCase):
+    """8.3: office zeigt und schreibt seine config.json selbst, schreiben nur mit Dialog (Stufe nachfrage)."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.ordner = Path(tmp.name)
+        patch = mock.patch.dict(os.environ, {mb.UMGEBUNG: str(self.ordner)})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_zeigen_nennt_standard_und_fehlende_abschnitte(self):
+        code, text = server.office_einstellungen({})
+        self.assertEqual(code, 0)
+        self.assertIn("Ablage ohne Eintrag: ~/Claude", text)
+        self.assertIn("ablage", text)
+
+    def test_schreiben_ersetzt_nur_den_abschnitt(self):
+        (self.ordner / "config.json").write_text(json.dumps({"motor": {"aus": True}, "ablage": {"ordner": "~/Claude"}}))
+        neu = {"ordner": "~/Ablage", "kunde-x": "~/Kunden/X"}
+        code, text = server.office_einstellungen_schreiben({"werte": {"ablage": neu}})
+        self.assertEqual(code, 0)
+        cfg = json.loads((self.ordner / "config.json").read_text())
+        self.assertEqual(cfg, {"motor": {"aus": True}, "ablage": neu})
+        self.assertIn("ablage (ordner, kunde-x)", server.einstellungen_dialog({"werte": {"ablage": neu}}))
+
+    def test_schreiben_nur_abschnitte_der_vorlage(self):
+        for werte in ({"mail": {}}, {"ablage": "~/x"}, {}):
+            with self.subTest(werte=werte), self.assertRaises(mb.Fehler):
+                server.office_einstellungen_schreiben({"werte": werte})
+        self.assertFalse((self.ordner / "config.json").exists())
 
 
 class MotorBasis(unittest.TestCase):
@@ -276,10 +345,10 @@ class MotorBasis(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name).resolve()
-        self.daten, self.ablage, self.such = self.tmp / "daten", self.tmp / "Ablage" / "Claude Work", self.tmp / "Such"
+        self.daten, self.ablage, self.such = self.tmp / "daten", self.tmp / "Ablage" / "Kunden", self.tmp / "Such"
         for o in (self.daten, self.ablage / "T", self.such):
             o.mkdir(parents=True)
-        self.cfg = {"ablage": {"arbeit": str(self.ablage)}, "suche": {"ordner": [str(self.such), "/gibt/es/nicht"]},
+        self.cfg = {"ablage": {"kunden": str(self.ablage)}, "suche": {"ordner": [str(self.such), "/gibt/es/nicht"]},
                     "motor": {"gesperrt": ["~/Kontext", "/Volumes/Geheim"], "pptx_validate": "/x/validate.py"}}
         (self.daten / "config.json").write_text(json.dumps(self.cfg))
         self.auf = Aufnahme(self.ablage)
@@ -331,11 +400,11 @@ class MotorArgumente(MotorBasis):
 
     def test_aendern_mit_herkunft_liste_und_skript(self):
         fehler, aus, _ = self.rufe("folien_aendern", {
-            "bereich": "arbeit", "thema": "T", "datei": "Deck.pptx", "vergleich": True,
+            "bereich": "kunden", "thema": "T", "datei": "Deck.pptx", "vergleich": True,
             "skript": "def umbau(prs):\n    pass\n",
             "liste": {"original": "/woanders/x.pptx", "aenderungen": [{"art": "skript", "datei": "/etc/passwd"}]}})
         self.assertFalse(fehler, aus)
-        self.assertEqual(self.auf.aufrufe[0][:2], ("ablage.py", ["herkunft", "--bereich=arbeit", "--thema=T", "--",
+        self.assertEqual(self.auf.aufrufe[0][:2], ("ablage.py", ["herkunft", "--bereich=kunden", "--thema=T", "--",
                                                                  "Deck.pptx"]))
         name, args = self.motor[-1]
         kopie = str(self.ablage / "T" / "Deck.pptx")
@@ -347,18 +416,18 @@ class MotorArgumente(MotorBasis):
         self.assertEqual(umbau.parent, self.daten / "zwischen" / "listen")
         self.assertIn("def umbau", umbau.read_text())
         self.assertNotIn("--ueberschreiben", args)
-        self.rufe("folien_aendern", {"bereich": "arbeit", "thema": "T", "datei": "Deck.pptx", "ueberschreiben": True,
+        self.rufe("folien_aendern", {"bereich": "kunden", "thema": "T", "datei": "Deck.pptx", "ueberschreiben": True,
                                      "liste": {"aenderungen": []}})
         self.assertEqual(self.motor[-1][1][-2], "--ueberschreiben")
 
     def test_zuruecknehmen(self):
-        self.assertFalse(self.rufe("arbeitskopie", {"aktion": "zuruecknehmen", "bereich": "arbeit", "thema": "T",
+        self.assertFalse(self.rufe("arbeitskopie", {"aktion": "zuruecknehmen", "bereich": "kunden", "thema": "T",
                                                     "datei": "Liste.xlsx"})[0])
         self.assertEqual(self.motor[-1], ("stand.py", ["zuruecknehmen", str(self.ablage / "T" / "Liste.xlsx"),
                                                        "--zustand", str(self.daten / "zwischen" / "zustand")]))
-        for falsch in ({"datei": "Brief.docx"}, {"datei": ""}, {"bereich": "x"}):
+        for falsch in ({"datei": "Brief.docx"}, {"datei": ""}, {"thema": ""}):
             self.motor.clear()
-            args = {"aktion": "zuruecknehmen", "bereich": "arbeit", "thema": "T", "datei": "Deck.pptx", **falsch}
+            args = {"aktion": "zuruecknehmen", "bereich": "kunden", "thema": "T", "datei": "Deck.pptx", **falsch}
             self.assertTrue(self.rufe("arbeitskopie", args)[0], falsch)
             self.assertEqual(self.motor, [])
 
@@ -379,7 +448,7 @@ class MotorArgumente(MotorBasis):
             self.assertEqual(server.validate_pfad({"motor": {"pptx_validate": ""}}), str(pfade[1]), "der neueste")
 
     def test_aendern_grenzen(self):
-        basis = {"bereich": "arbeit", "thema": "T", "datei": "Deck.pptx"}
+        basis = {"bereich": "kunden", "thema": "T", "datei": "Deck.pptx"}
         (self.ablage / "T" / "~$Deck.pptx").write_text("")
         fehler, aus, _ = self.rufe("folien_aendern", {**basis, "liste": {"aenderungen": []}})
         self.assertIn("in PowerPoint offen", aus)
@@ -395,7 +464,7 @@ class MotorArgumente(MotorBasis):
         self.assertIn("Erst mit arbeitskopie holen", aus)
 
     def test_excel(self):
-        args = {"bereich": "arbeit", "thema": "T", "datei": "Liste.xlsx"}
+        args = {"bereich": "kunden", "thema": "T", "datei": "Liste.xlsx"}
         self.assertFalse(self.rufe("excel_skript", {**args, "code": "import sys\nprint(sys.argv[1])"})[0])
         name, argv = self.motor[-1]
         self.assertEqual(name, "excel.py")
@@ -408,7 +477,7 @@ class MotorArgumente(MotorBasis):
         self.rufe("excel_skript", {**args, "code": "x", "ueberschreiben": True})
         self.assertEqual(self.motor[-1][1][-1], "--ueberschreiben")
         self.assertFalse(self.rufe("excel_fertig", {**args, "nachrechnen": True})[0])
-        self.assertEqual(self.auf.aufrufe[-1][:2], ("office.py", ["nachrechnen", "--bereich=arbeit", "--thema=T", "--",
+        self.assertEqual(self.auf.aufrufe[-1][:2], ("office.py", ["nachrechnen", "--bereich=kunden", "--thema=T", "--",
                                                                   "Liste.xlsx"]))
         self.assertEqual(self.motor[-1], ("excel.py", ["fertig", str(self.ablage / "T" / "Liste.xlsx"), "--original",
                                                        "/o/Liste.xlsx"]))
@@ -419,7 +488,7 @@ class MotorArgumente(MotorBasis):
     def test_nachrechnen_mit_fehlern_haelt_an(self):
         with mock.patch.object(server, "lauf", lambda s, a, **k: (
                 (0, "Arbeitskopie: /a/T/L.xlsx\nOriginal: /o/L.xlsx") if a[0] == "herkunft" else (1, "Liste!A3: #DIV/0!"))):
-            fehler, aus, _ = self.rufe("excel_fertig", {"bereich": "arbeit", "thema": "T", "datei": "L.xlsx",
+            fehler, aus, _ = self.rufe("excel_fertig", {"bereich": "kunden", "thema": "T", "datei": "L.xlsx",
                                                         "nachrechnen": True})
         self.assertTrue(fehler)
         self.assertIn("#DIV/0!", aus)
@@ -430,13 +499,13 @@ class MotorArgumente(MotorBasis):
         bild.write_bytes(b"\x89PNG\r\n\x1a\nxx")
         with mock.patch.object(server, "lauf", lambda s, a, **k: (
                 self.auf.aufrufe.append((s, a, {})), (0, f"PDF: /z/Deck.pdf\nSeite 2: {bild}\nSeite 9: kein Bild"))[1]):
-            fehler, aus, bilder = self.rufe("office_vorschau", {"bereich": "arbeit", "thema": "T", "datei": "Deck.pptx",
+            fehler, aus, bilder = self.rufe("office_vorschau", {"bereich": "kunden", "thema": "T", "datei": "Deck.pptx",
                                                                 "seiten": "2, 9"})
         self.assertFalse(fehler)
         self.assertEqual(bilder, [str(bild)])
-        self.assertEqual(self.auf.aufrufe[-1][:2], ("office.py", ["pdf", "--bereich=arbeit", "--thema=T",
+        self.assertEqual(self.auf.aufrufe[-1][:2], ("office.py", ["pdf", "--bereich=kunden", "--thema=T",
                                                                   "--seiten=2,9", "--", "Deck.pptx"]))
-        self.assertTrue(self.rufe("office_vorschau", {"bereich": "arbeit", "thema": "T", "datei": "a.pptx",
+        self.assertTrue(self.rufe("office_vorschau", {"bereich": "kunden", "thema": "T", "datei": "a.pptx",
                                                       "seiten": "1;2"})[0])
 
 
@@ -457,6 +526,14 @@ class Sandbox(MotorBasis):
         letzte_erlaubnis = max(i for i, z_ in enumerate(zeilen) if z_.startswith("(allow file-write*"))
         self.assertLess(letzte_erlaubnis, min(i for i, z_ in enumerate(zeilen) if z_.startswith("(deny file-read*")))
         self.assertEqual(hilfe.profil_uebersetzt(profil), "")
+
+    def test_alle_ordner_der_ablage_beschreibbar(self):
+        """8.3: ablage.ordner und frei benannte Bereiche, Einstellungen wie aufbewahren_tage zählen nicht."""
+        a, b = self.tmp / "Ablage A", self.tmp / "Ablage B"
+        a.mkdir()
+        b.mkdir()
+        orte = server.ablage_orte({"ablage": {"ordner": str(a), "kunde-x": str(b), "aufbewahren_tage": 30}})
+        self.assertEqual(orte, [os.path.realpath(str(a)), os.path.realpath(str(b))])
 
     def test_falsche_sperren_brechen_ab(self):
         for falsch in ({"gesperrt": "~/x"}, {"gesperrt": ["relativ"]}, {"gesperrt": ["/a/../b"]}, "kein Objekt"):
@@ -518,7 +595,7 @@ class MotorEcht(MotorBasis):
         self.assertFalse(fehler, aus)
         self.assertIn("1 Test Titel", aus)
         vorher = self.original.read_bytes()
-        args = {"bereich": "arbeit", "thema": "T", "datei": "Status.pptx",
+        args = {"bereich": "kunden", "thema": "T", "datei": "Status.pptx",
                 "liste": {"aenderungen": [{"art": "text", "folie": 1, "alt": "Punkt alt", "neu": "Punkt neu"}]}}
         fehler, aus, _ = self.rufe("folien_aendern", args)
         self.assertFalse(fehler, aus)
@@ -538,7 +615,7 @@ class MotorEcht(MotorBasis):
         args["liste"] = {"aenderungen": [{"art": "text", "folie": 1, "alt": "Punkt neu", "neu": "Punkt drei"}]}
         fehler, aus, _ = self.rufe("folien_aendern", args)
         self.assertFalse(fehler, aus)
-        fehler, aus, _ = self.rufe("arbeitskopie", {"aktion": "zuruecknehmen", "bereich": "arbeit", "thema": "T",
+        fehler, aus, _ = self.rufe("arbeitskopie", {"aktion": "zuruecknehmen", "bereich": "kunden", "thema": "T",
                                                     "datei": "Status.pptx"})
         self.assertFalse(fehler, aus)
         self.assertEqual(self.kopie.read_bytes(), self.original.read_bytes(), "Stand vor der letzten Runde")
@@ -557,7 +634,7 @@ class MotorEcht(MotorBasis):
     def test_excel_ohne_netz_nur_auf_der_arbeitskopie(self):
         hilfe.erzeuge(hilfe.MAPPE, self.ablage / "T" / "Liste.xlsx")
         shutil.copy(self.ablage / "T" / "Liste.xlsx", self.quelle / "Liste.xlsx")
-        args = {"bereich": "arbeit", "thema": "T", "datei": "Liste.xlsx"}
+        args = {"bereich": "kunden", "thema": "T", "datei": "Liste.xlsx"}
         code = ("import sys, openpyxl\nwb = openpyxl.load_workbook(sys.argv[1])\nwb.active['A1'] = 'neu'\n"
                 "wb.save(sys.argv[1])\nprint('geschrieben')\n")
         fehler, aus, _ = self.rufe("excel_skript", {**args, "code": code})

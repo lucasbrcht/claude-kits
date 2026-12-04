@@ -4,7 +4,7 @@ Plugins office (bis 7.3 ein Skript im Skill dateien von basis). Pflichtschritt v
 damit die Rechtschreibprüfung in PowerPoint und Word nicht halb Englisch prüft.
 
 Aufruf (für den Server):
-  sprache.py [--sprache=de-DE] [--pruefen] --bereich=B --thema=T -- <Datei im Thema>
+  sprache.py [--sprache=de-DE] [--pruefen] [--bereich=B] --thema=T -- <Datei im Thema>
   sprache.py [--sprache=de-DE] [--pruefen] -- <Pfad am Mac oder aus Cowork>
 
 Nur Arbeitskopien unter den Ordnern aus ablage der config.json (ablage.ablage_datei), keine Verweise. Ohne --sprache

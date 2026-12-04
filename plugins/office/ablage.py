@@ -3,21 +3,26 @@
 Plugins office (bis 7.3 im Plugin apple). sprache.py findet seine Datei über ablage_datei.
 
 Aufruf (für den Server):
-  ablage.py liste [--bereich=privat|arbeit]
-  ablage.py holen --bereich=B --thema=T [--neu] -- <Original>
-  ablage.py anlegen --bereich=B --thema=T [--vorlage=<Pfad>] -- <Dateiname>
-  ablage.py zeigen [--finder] [--bereich=B --thema=T] -- <Datei im Thema oder Pfad>
-  ablage.py herkunft --bereich=B --thema=T -- <Datei>
-  ablage.py [--ausfuehren] uebertragen --bereich=B --thema=T -- <Datei>
+  ablage.py liste [--bereich=B]
+  ablage.py holen [--bereich=B] --thema=T [--neu] -- <Original>
+  ablage.py anlegen [--bereich=B] --thema=T [--vorlage=<Pfad>] -- <Dateiname>
+  ablage.py zeigen [--finder] [--bereich=B] [--thema=T] [-- <Datei im Thema oder Pfad>]
+  ablage.py herkunft [--bereich=B] --thema=T -- <Datei>
+  ablage.py [--ausfuehren] uebertragen [--bereich=B] --thema=T -- <Datei>
 
-Ablauf: Das Original bleibt, wo es ist. holen kopiert es nach <ablage.<bereich>>/<Thema>/<Dateiname wie das Original>,
+Ablage: ein Ordner, ablage.ordner in der config.json, ohne Einstellung ~/Claude. Wer mehrere Ordner will, trägt im
+Abschnitt ablage weitere Einträge <name>: <Ordner> ein, das sind Bereiche, die --bereich=<name> wählt. Ort und Namen
+sind frei wählbar.
+
+Ablauf: Das Original bleibt, wo es ist. holen kopiert es nach <Ablage>/<Thema>/<Dateiname wie das Original>,
 ein Ordner je Thema ohne Datum, ein vorhandener Themen-Ordner gleichen Namens wird wiederverwendet. Alle Iterationen
 laufen in dieser Arbeitskopie. uebertragen schreibt ihren Inhalt in die Originaldatei am selben Ort, ohne Löschen und
 Neuanlegen (gleiche Datei, gleicher Name): So bleiben Links und Versionsverlauf in SharePoint oder OneDrive.
 
 Herkunft (Pfad des Originals, Stand beim Holen mit Änderungszeit, Größe und Prüfsumme) liegt in ablage.json im
 Datenordner, nie neben der Arbeitskopie. Der alte Stand des Originals vor dem letzten Übertragen liegt in
-ablage-sicherung/ im Datenordner (je Original nur der letzte).
+ablage-sicherung/ im Datenordner (je Original nur der letzte, nach ablage.aufbewahren_tage, Standard 90, fallen
+Sicherungen anderer Originale beim nächsten Übertragen weg). liste markiert Themen, die länger unverändert sind.
 
 Neue Dateien ohne Original (anlegen): mit --vorlage eine Kopie der Vorlage (.potx, .dotx, .xltx werden zu .pptx, .docx,
 .xlsx) unter neuem Namen im Thema, ohne --vorlage eine Datei, die schon im Thema liegt (etwa vom Skill pptx gebaut).
@@ -61,7 +66,10 @@ VORLAGEN = {".potx": (".pptx", b"presentationml.template.main+xml", b"presentati
             ".dotx": (".docx", b"wordprocessingml.template.main+xml", b"wordprocessingml.document.main+xml"),
             ".xltx": (".xlsx", b"spreadsheetml.template.main+xml", b"spreadsheetml.sheet.main+xml")}
 HEIM = Path(pwd.getpwuid(os.getuid()).pw_dir)  # aus der Benutzerdatenbank, nicht aus HOME
-BEREICHE = ("privat", "arbeit")
+STANDARD_ORDNER = "~/Claude"  # Ablage ohne Einstellung: lokal im Heimordner
+BEREICH_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,29}")
+EINSTELLUNGEN = ("aufbewahren_tage",)  # Schlüssel im Abschnitt ablage, die kein Ordner sind
+AUFBEWAHREN_STANDARD = 90  # Tage, danach schlägt liste das Aufräumen vor
 ENDUNGEN = {".pptx", ".ppt", ".potx", ".docx", ".doc", ".dotx", ".xlsx", ".xlsm", ".xls", ".xltx", ".csv", ".pdf",
             ".key", ".pages", ".numbers", ".odt", ".ods", ".odp", ".rtf", ".txt", ".md", ".html", ".htm", ".vsdx",
             ".json", ".xml", ".png", ".jpg", ".jpeg", ".svg"}
@@ -96,39 +104,51 @@ def unter(pfad: Path, wurzel: Path) -> bool:
 
 # ---------- Einstellungen ----------
 def config() -> dict:
+    """config.json aus dem Datenordner, ohne Datei leer: Dann gilt die Ablage im Standardordner."""
+    if not CONFIG_PATH.exists() and not CONFIG_PATH.is_symlink():
+        return {}
     return kit_basis.lade_config(CONFIG_PATH, folge=FOLGE)
 
 
 def ablage(cfg: dict) -> dict:
-    """{bereich: Ordner} aus dem Abschnitt ablage, nicht aufgelöst (der Ordner darf noch fehlen)."""
-    block = kit_basis.abschnitt(cfg, "ablage", f"Mit einstellungen_schreiben den Abschnitt ablage mit privat und arbeit "
-                                              f"anlegen. {FOLGE}")
+    """{bereich: Ordner} aus dem Abschnitt ablage, nicht aufgelöst (der Ordner darf noch fehlen). ablage.ordner ist die
+    Ablage ohne Bereich (Schlüssel ""), jeder weitere Eintrag mit einem Ordner ist ein Bereich unter seinem Namen.
+    Ohne Abschnitt oder ohne Eintrag gilt STANDARD_ORDNER."""
+    block = cfg.get("ablage", {})
+    if not isinstance(block, dict):
+        raise kit_basis.abbruch("config.json: Abschnitt ablage muss ein Objekt sein.", FOLGE)
     aus = {}
-    for bereich in BEREICHE:
-        wert = block.get(bereich)
-        if wert in (None, ""):
+    for name, wert in block.items():
+        if name.startswith("_") or name in EINSTELLUNGEN or wert in (None, ""):
             continue
         if not isinstance(wert, str) or not os.path.isabs(os.path.expanduser(wert)):
-            raise kit_basis.abbruch(f"config.json: ablage.{bereich} muss ein Ordner sein, absolut oder mit ~.", FOLGE)
-        aus[bereich] = Path(os.path.expanduser(wert))
-    return aus
+            raise kit_basis.abbruch(f"config.json: ablage.{name} muss ein Ordner sein, absolut oder mit ~.", FOLGE)
+        if name != "ordner" and not BEREICH_RE.fullmatch(name):
+            raise kit_basis.abbruch(f"config.json: ablage.{name} ist kein Name für einen Bereich (Kleinbuchstaben, "
+                                    f"Ziffern, - und _).", FOLGE)
+        aus["" if name == "ordner" else name] = Path(os.path.expanduser(wert))
+    return aus or {"": HEIM / STANDARD_ORDNER[2:]}
+
+
+def bereich_text(bereich: str) -> str:
+    return f"Bereich {bereich}" if bereich else "Ablage"
 
 
 def bereich_ordner(cfg: dict, bereich: str, anlegen: bool = False) -> Path:
-    if bereich not in BEREICHE:
-        aufruf_falsch(f"bereich ist privat oder arbeit, nicht {bereich!r}. {FOLGE}")
     orte = ablage(cfg)
     if bereich not in orte:
-        raise kit_basis.abbruch(f"config.json: ablage.{bereich} ist leer.", FOLGE)
+        namen = ", ".join(n for n in orte if n)
+        if not bereich:
+            raise kit_basis.abbruch(f"Die Ablage hat Bereiche, bereich angeben: {namen}.", FOLGE)
+        raise kit_basis.abbruch(f"Bereich {bereich} gibt es nicht. " + (f"Vorhanden: {namen}." if namen else
+                                "Die Ablage hat keine Bereiche, bereich weglassen."), FOLGE)
     ort = orte[bereich]
     if ort.is_symlink() or (ort.exists() and not ort.is_dir()):
         raise kit_basis.abbruch(f"{ort} ist ein Verweis oder kein Ordner.", FOLGE)
     if not ort.exists():
         if not anlegen:
             raise kit_basis.abbruch(f"Noch keine Arbeitskopien in {ort}.", FOLGE)
-        if not ort.parent.is_dir():
-            raise kit_basis.abbruch(f"Der Ordner {ort.parent} fehlt, ablage.{bereich} in der config.json prüfen.", FOLGE)
-        ort.mkdir()
+        ort.mkdir(parents=True)
     return ort.resolve()
 
 
@@ -309,12 +329,13 @@ def in_ablage(echt: Path, cfg: dict) -> bool:
 
 
 def ablage_datei(cfg: dict, bereich: str, thema: str, angabe: str) -> Path:
-    """Datei in der Ablage für andere Skripte des Plugins (sprache.py): mit bereich und thema ein Dateiname im Thema,
-    sonst ein Pfad am Mac oder aus Cowork. Nur eine normale Datei unter einem Ablage-Ordner, kein Verweis."""
-    if bereich or thema:
+    """Datei in der Ablage für andere Skripte des Plugins (sprache.py): mit thema (und bereich, wenn die Ablage Bereiche
+    hat) ein Dateiname im Thema, sonst ein Pfad am Mac oder aus Cowork. Nur eine normale Datei unter einem Ordner der
+    Ablage, kein Verweis."""
+    if thema:
         return kopie_pruefen(cfg, bereich, thema, angabe)
     if not angabe:
-        aufruf_falsch(f"pfad oder bereich, thema und datei angeben. {FOLGE}")
+        aufruf_falsch(f"pfad oder thema und datei angeben. {FOLGE}")
     pfad = mac_pfad(angabe)
     if pfad.is_symlink():
         raise kit_basis.abbruch(f"{pfad.name} ist ein Verweis.", FOLGE)
@@ -331,11 +352,37 @@ def ablage_datei(cfg: dict, bereich: str, thema: str, angabe: str) -> Path:
 
 
 def cowork_pfad(kopie: Path, cfg: dict) -> str:
-    """Wie Claude in Cowork die Arbeitskopie findet: ab dem Ordner über der Ablage, meist Downloads/Claude Work/..."""
+    """Wie Claude in Cowork die Arbeitskopie findet: ab dem Ordner der Ablage, <Ablage>/<Thema>/<Datei>. Cowork bindet
+    ihn selbst oder einen Ordner darüber ein."""
     for ort in ablage(cfg).values():
         if ort.exists() and unter(kopie, ort.resolve()):
-            return str(kopie.relative_to(ort.resolve().parent.parent))
+            return str(kopie.relative_to(ort.resolve().parent))
     return kopie.name
+
+
+def sicherungen_aufraeumen(wurzel: Path, tage: int, behalten: Path) -> None:
+    """Sicherungen anderer Originale im Datenordner, die älter als tage sind, fallen weg (eigene Dateien des Plugins,
+    nie in der Ablage). 0 behält alle."""
+    if not tage or wurzel.is_symlink() or not wurzel.is_dir():
+        return
+    grenze = datetime.datetime.now().timestamp() - tage * 86400
+    for ordner in wurzel.iterdir():
+        if ordner == behalten or ordner.is_symlink() or not ordner.is_dir():
+            continue
+        dateien = [d for d in ordner.iterdir() if d.is_file() and not d.is_symlink()]
+        if dateien and all(d.stat().st_mtime < grenze for d in dateien) and len(dateien) == len(list(ordner.iterdir())):
+            for d in dateien:
+                d.unlink()
+            ordner.rmdir()
+
+
+def aufbewahren_tage(cfg: dict) -> int:
+    block = cfg.get("ablage") if isinstance(cfg.get("ablage"), dict) else {}
+    wert = block.get("aufbewahren_tage", AUFBEWAHREN_STANDARD)
+    if isinstance(wert, bool) or not isinstance(wert, int) or wert < 0:
+        raise kit_basis.abbruch("config.json: ablage.aufbewahren_tage ist eine Zahl von Tagen, 0 schaltet Hinweis und "
+                                "Aufräumen ab.", FOLGE)
+    return wert
 
 
 # ---------- Befehle ----------
@@ -494,22 +541,28 @@ def cmd_anlegen(cfg: dict, bereich: str, thema: str, datei: str, vorlage: str) -
 def cmd_liste(cfg: dict, nur: str) -> None:
     kopien = herkunft_laden()
     orte = ablage(cfg)
-    if nur and nur not in BEREICHE:
-        aufruf_falsch(f"bereich ist privat oder arbeit. {FOLGE}")
-    zeilen = []
+    if nur and nur not in orte:
+        bereich_ordner(cfg, nur)  # bricht mit den vorhandenen Bereichen ab
+    tage = aufbewahren_tage(cfg)
+    grenze = datetime.datetime.now().timestamp() - tage * 86400
+    zeilen, alt = [], 0
     for bereich, ort in orte.items():
         if nur and bereich != nur:
             continue
         if not ort.is_dir() or ort.is_symlink():
-            zeilen.append(f"{bereich}: {ort} (noch leer)")
+            zeilen.append(f"{bereich_text(bereich)}: {ort} (noch leer)")
             continue
         themen = [o for o in sorted(ort.iterdir()) if o.is_dir() and not o.is_symlink() and not o.name.startswith(".")]
-        zeilen.append(f"{bereich}: {ort} ({len(themen)} Themen)")
+        zeilen.append(f"{bereich_text(bereich)}: {ort} ({len(themen)} Themen)")
         for thema in themen:
             dateien = [d for d in sorted(thema.iterdir()) if d.is_file() and not d.is_symlink()
                        and not d.name.startswith((".", "~$"))]
             zuletzt = max((d.stat().st_mtime for d in dateien), default=thema.stat().st_mtime)
-            zeilen.append(f"- {thema.name} (zuletzt {zeit_text(zuletzt)})")
+            if tage and zuletzt < grenze:
+                alt += 1
+                zeilen.append(f"- {thema.name} (zuletzt {zeit_text(zuletzt)}, älter als {tage} Tage)")
+            else:
+                zeilen.append(f"- {thema.name} (zuletzt {zeit_text(zuletzt)})")
             for d in dateien:
                 e = kopien.get(str(d.resolve()))
                 if not e:
@@ -527,6 +580,9 @@ def cmd_liste(cfg: dict, nur: str) -> None:
                 elif schnell_geaendert(Path(e["original"]), e.get("stand") or {}):
                     teile.append("Original seit dem Holen geändert")
                 zeilen.append(f"  - {d.name}: {', '.join(teile)}")
+    if alt:
+        zeilen.append(f"{alt} Themen ohne Änderung seit mehr als {tage} Tagen: dem Nutzer das Aufräumen vorschlagen "
+                      f"(Skill dateien, references/aufraeumen.md).")
     print("\n".join(zeilen) if zeilen else "Keine Ablage eingerichtet.")
 
 
@@ -597,6 +653,7 @@ def cmd_uebertragen(cfg: dict, bereich: str, thema: str, datei: str, ausfuehren:
     if sicherung.is_symlink() or (DATEN_DIR / SICHERUNG_ORDNER).is_symlink():
         raise kit_basis.abbruch("Der Ordner für die Sicherung ist ein Verweis.", FOLGE)
     sicherung.mkdir(parents=True, exist_ok=True)
+    sicherungen_aufraeumen(sicherung.parent, aufbewahren_tage(cfg), behalten=sicherung)
     alt_datei = sicherung / original.name
     for weg in sicherung.iterdir():  # nur der letzte Stand je Original
         if weg != alt_datei and weg.is_file() and not weg.is_symlink():
@@ -633,13 +690,13 @@ OEFFNEN = "/usr/bin/open"
 
 
 def cmd_zeigen(cfg: dict, bereich: str, thema: str, angabe: str, finder: bool) -> None:
-    if bereich or thema:
+    if thema:
         ordner = thema_ordner(bereich_ordner(cfg, bereich), thema)
         pfad = ordner / dateiname(angabe) if angabe else ordner
-    else:
-        if not angabe:
-            aufruf_falsch(f"pfad oder bereich und thema angeben. {FOLGE}")
+    elif angabe:
         pfad = mac_pfad(angabe)
+    else:
+        pfad = bereich_ordner(cfg, bereich)  # der Ordner der Ablage selbst
     if pfad.is_symlink():
         raise kit_basis.abbruch(f"{pfad.name} ist ein Verweis.", FOLGE)
     try:
@@ -694,8 +751,8 @@ def main(argv=None):
         return cmd_liste(cfg, a.bereich)
     if a.befehl == "zeigen":
         return cmd_zeigen(cfg, a.bereich, a.thema, a.angabe, a.finder)
-    if not (a.bereich and a.thema and a.angabe):
-        aufruf_falsch(f"bereich, thema und {'das Original' if a.befehl == 'holen' else 'datei'} angeben. {FOLGE}")
+    if not (a.thema and a.angabe):
+        aufruf_falsch(f"thema und {'das Original' if a.befehl == 'holen' else 'datei'} angeben. {FOLGE}")
     if a.vorlage and a.befehl != "anlegen":
         aufruf_falsch(f"--vorlage gilt nur für anlegen. {FOLGE}")
     if a.befehl == "holen":

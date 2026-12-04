@@ -201,7 +201,7 @@ else:
         def setUp(self):
             self.tmp = Path(tempfile.mkdtemp(prefix="folien-test-")).resolve()
             self.quelle = self.tmp / "Quelle"
-            self.thema = self.tmp / "Ablage" / "Claude Work" / "Atlas"
+            self.thema = self.tmp / "Ablage" / "Kunden" / "Atlas"
             self.zustand = self.tmp / "daten" / "zwischen" / "zustand"
             for o in (self.quelle, self.thema):
                 o.mkdir(parents=True)

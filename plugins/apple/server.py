@@ -30,7 +30,7 @@ import mcp_basis as mb
 from mcp_basis import Fehler, Werkzeug, langtext, opt, schalter, text, textliste, zahl
 
 NAME = "apple"
-VERSION = "8.1.1"
+VERSION = "8.1.2"
 WURZEL = Path(__file__).resolve().parent
 lauf = mb.Lauf(WURZEL, NAME)
 PLUGINS_DATEN = ("apple", "chat", "service", "office")  # Datenordner, die einstellungen lesen und schreiben darf
@@ -534,9 +534,9 @@ def einstellungen(a: dict) -> tuple:
         return freigabe_zeigen()
     plugin = plugin_wahl(a)
     code, aus = mb.einstellungen_zeigen(plugin, vorlage() if plugin == NAME else None)
-    if plugin in (NAME, "office"):
+    if plugin == NAME:
         ordner, art = downloads_ordner()
-        aus += f"\nDownloads-Ordner für {'pdf' if plugin == NAME else 'ablage'}: {ordner} ({art})"
+        aus += f"\nDownloads-Ordner für pdf: {ordner} ({art})"
     return code, aus
 
 

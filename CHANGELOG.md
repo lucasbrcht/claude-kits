@@ -2,6 +2,18 @@
 
 Je Version, was sich für Nutzer ändert. Behobene Rückmeldungen mit der Nummer des Issues.
 
+## v8.5.0 (04.12.2026)
+
+`office` 8.3.0, `apple` 8.1.2, `basis` 8.1.4: office läuft für sich allein, mit einer lokalen Ablage als Standard.
+
+- **Eine Ablage, lokal (office):** Ohne Einstellung liegt die Ablage in `~/Claude`. Fehlt die `config.json`, legt der Server sie beim ersten Start an: office läuft gleich nach der Installation, ohne Einrichtung und ohne andere Plugins.
+- **Ort und Bereiche frei (office):** `ablage.ordner` setzt einen anderen Ordner. Weitere Einträge mit eigenem Namen sind Bereiche mit eigenem Ordner, dann nennt jeder Aufruf seinen `bereich`. Ohne Bereiche fällt `bereich` weg. Bestehende Einstellungen mit Bereichen laufen unverändert weiter.
+- **Eigene Einstellungen (office):** `office_einstellungen` zeigt die `config.json` von office, `office_einstellungen_schreiben` ersetzt Abschnitte nach einem Dialog am Mac. Anleitung im Skill `dateien` (`references/einrichten.md`).
+- **Aufbewahrung (office):** `liste` meldet Themen ohne Änderung seit `ablage.aufbewahren_tage` (Standard 90) zum Aufräumen, ältere Sicherungen übertragener Originale im Datenordner fallen weg. 0 schaltet beides ab.
+- **Datenblatt (office):** `plugins/office/DATENBLATT.md` beschreibt Zweck, Datenflüsse, Speicherorte, Schutz und Grenzen auf einer Seite.
+- **Einrichtung (apple, basis):** Die Einrichtung schreibt die Einstellungen von office mit dessen eigenem Werkzeug und schlägt `~/Claude` vor. `einstellungen` von apple nennt für office keinen Downloads-Ordner mehr. Die Vorlage Profil nennt die Ablage statt fester Ordner.
+- **Update:** Claude einmal mit Cmd+Q beenden und neu öffnen.
+
 ## v8.4.4 (03.12.2026)
 
 `apple` 8.1.1, `office` 8.2.1, `service` 7.2.4, `basis` 8.1.3, Befunde aus dem Alltag: Am Telefon fragte Claude nach dem Kalender, statt den Termin anzulegen. Eine fertige PDF landete erst nach drei Rückfragen in der Ablage.

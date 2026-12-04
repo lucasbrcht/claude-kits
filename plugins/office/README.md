@@ -14,19 +14,19 @@ In Cowork: Seitenleiste oben > Plugins oder Anpassen (je nach App, nicht Einstel
 /plugin install office --marketplace lucasbrcht/claude-kits
 ```
 
-Die Grundstufe braucht nur macOS. Den Motor richtet `/basis:einrichten` ein oder der Abschnitt Motor für Office in `INSTALL.md` des Pakets.
+Die Grundstufe braucht nur macOS und läuft gleich nach der Installation, die Ablage liegt dann in `~/Claude`. Den Motor richtet `/basis:einrichten` ein, die Anleitung im Skill `dateien` (`references/einrichten.md`) oder der Abschnitt Motor für Office in `INSTALL.md` des Pakets. Was das Plugin liest, schreibt und wohin nichts geht: `DATENBLATT.md`.
 
 ## Werkzeuge
 
-Der Server `server.py` (über `.mcp.json` mit dem Python der Command Line Tools, Unterbau `mcp_basis.py`) ruft die Skripte ohne Shell auf. Höchstens 10 Werkzeuge (`GRENZE_OFFICE` in `tests/test_server.py`).
+Der Server `server.py` (über `.mcp.json` mit dem Python der Command Line Tools, Unterbau `mcp_basis.py`) ruft die Skripte ohne Shell auf. Höchstens 12 Werkzeuge (`GRENZE_OFFICE` in `tests/test_server.py`).
 
 | Stufe | Grundstufe | Motor |
 |---|---|---|
-| lesen | | `folien_finden`, `folien_lesen`, `folien_pruefen` |
+| lesen | `office_einstellungen` | `folien_finden`, `folien_lesen`, `folien_pruefen` |
 | schreiben | `arbeitskopie` (holen, anlegen, liste, zeigen, zuruecknehmen mit Motor), `sprache` (prüfen oder setzen, .pptx und .docx) | `folien_aendern`, `excel_skript`, `excel_fertig`, `office_vorschau` |
-| nachfrage | `arbeitskopie_uebertragen` (Arbeitskopie ins Original, Dialog von macOS mit `Achtung: Shared Folder` bei geteilten Ordnern) | |
+| nachfrage | `arbeitskopie_uebertragen` (Arbeitskopie ins Original, Dialog von macOS mit `Achtung: Shared Folder` bei geteilten Ordnern), `office_einstellungen_schreiben` (Abschnitte der `config.json`, Dialog mit den Abschnitten) | |
 
-Mit `mcp_nur_lesen` bleiben die drei lesenden Werkzeuge des Motors. Fehlt der Motor, melden seine Werkzeuge das mit Installationszeile, die Grundstufe läuft weiter.
+Mit `mcp_nur_lesen` bleiben die lesenden Werkzeuge. Fehlt der Motor, melden seine Werkzeuge das mit Installationszeile, die Grundstufe läuft weiter.
 
 **Runden und Änderungen von Hand (seit 8.1):** `excel_skript` und `folien_aendern` arbeiten auf dem aktuellen Stand der Arbeitskopie. Jede Runde läuft über `motor/stand.py`: Merkmale je Zelle, Format, Tabelle, Form, Text und Folie nach der letzten Runde liegen im Zustandsordner, Abweichungen meldet die nächste Runde als VON HAND und schützt sie. Die Änderung entsteht in einer Kopie im Temp-Ordner und geht nur ohne Überschneidung zurück (bei Excel auch ohne Verlust durch openpyxl), sonst HALT, `ueberschreiben` nur nach Ja des Nutzers. Danach stehen die geänderten Bereiche unter GEÄNDERT. `arbeitskopie` mit `aktion` zuruecknehmen setzt die letzte Runde zurück, solange niemand die Datei danach geändert hat. Bis 8.0 spielte `folien_aendern` die ganze Liste bei jedem Lauf auf das Original ab, dessen Zustand fällt beim ersten Lauf weg.
 
@@ -75,7 +75,7 @@ Jedes Skript in `motor/` und jeder Python-Code für Excel läuft unter `sandbox-
 | `zwischen/` | `listen`, `zustand` (je Arbeitskopie Stand und Stand davor), `vorschau`, `tmp`: einziger Schreibort des Motors außer Ablage und Temp |
 | `staging/`, `libreoffice-profil/`, `libreoffice-rechnen/` | für `office.py`, für den Motor nicht beschreibbar |
 
-Gelesen und geschrieben wird die `config.json` über `einstellungen` und `einstellungen_schreiben` des Plugins `apple` mit `plugin` office.
+Fehlt die `config.json`, legt der Server beim ersten Start eine mit der Ablage in `~/Claude` an (`erststart`), so läuft office ohne Einrichtung und ohne andere Plugins. Gelesen und geschrieben wird sie über `office_einstellungen` und `office_einstellungen_schreiben` (Dialog am Mac), mit dem Plugin `apple` auch über dessen `einstellungen` mit `plugin` office.
 
 **Umzug aus 7.3:** Fehlt `ablage` in der eigenen `config.json`, übernimmt der Server beim ersten Start den Abschnitt aus der `config.json` von `apple` und kopiert `ablage.json` und `ablage-sicherung/` aus dessen Datenordner. Die Dateien bei `apple` bleiben liegen.
 
@@ -83,7 +83,9 @@ Gelesen und geschrieben wird die `config.json` über `einstellungen` und `einste
 
 | Feld | Bedeutung |
 |---|---|
-| `ablage.privat`, `ablage.arbeit` | Ordner der Ablage je Thema (Ergebnisse, Quellen, Arbeitskopien), Standard `Claude Personal` und `Claude Work` im Downloads-Ordner von iCloud Drive (ohne iCloud Drive für Downloads in `~/Downloads`). Fehlt der Ordner, legt das erste `holen` ihn an. Ohne Arbeit `arbeit` leer |
+| `ablage.ordner` | Ordner der Ablage je Thema (Ergebnisse, Quellen, Arbeitskopien), absolut oder mit `~`. Ohne Eintrag `~/Claude`. Fehlt der Ordner, legt das erste `holen` ihn an |
+| `ablage.<name>` | weitere Bereiche mit eigenem Ordner, Name aus Kleinbuchstaben, Ziffern, `-` und `_`. Gibt es Bereiche, nennt jeder Aufruf seinen `bereich`, `arbeitskopie` mit `liste` zeigt alle. Bis 8.2 hießen sie fest `privat` und `arbeit`, bestehende Einstellungen laufen unverändert weiter |
+| `ablage.aufbewahren_tage` | Themen ohne Änderung seit so vielen Tagen meldet `liste` zum Aufräumen, Sicherungen anderer Originale in `ablage-sicherung/`, die älter sind, fallen beim nächsten Übertragen weg. Standard 90, 0 schaltet beides ab |
 | `suche.ordner` | Ordner, in denen `folien_finden` ohne eigenen `ordner` sucht |
 | `motor.gesperrt` | weitere Ordner, die der Motor weder lesen noch schreiben darf, etwa der Kontextordner. Ein falscher Eintrag bricht ab |
 | `motor.umgebung` | `FONTCONFIG_FILE` für LibreOffice, sonst Ersatzschriften |

@@ -37,11 +37,11 @@ class SpracheTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         wurzel = Path(tmp.name).resolve()
         self.heim, self.daten = wurzel / "heim", wurzel / "daten"
-        self.ordner = self.heim / "Downloads" / "Claude Work" / "Pitch Q4"
+        self.ordner = self.heim / "Ablage" / "Kunden" / "Pitch Q4"
         for o in (self.ordner, self.daten, self.heim / "Documents"):
             o.mkdir(parents=True)
         (self.daten / "config.json").write_text(json.dumps(
-            {"ablage": {"privat": "", "arbeit": str(self.heim / "Downloads" / "Claude Work")}}))
+            {"ablage": {"intern": "", "kunden": str(self.heim / "Ablage" / "Kunden")}}))
         for p in (mock.patch.object(ablage, "CONFIG_PATH", self.daten / "config.json"),
                   mock.patch.object(ablage, "DATEN_DIR", self.daten), mock.patch.object(ablage, "HEIM", self.heim),
                   mock.patch.dict(os.environ, {"KITS_FEHLERPROTOKOLL": "aus"})):
@@ -168,7 +168,7 @@ class SpracheTest(unittest.TestCase):
         verweis.symlink_to(draussen)
         self.assertIn("Verweis", self.lauf(str(verweis))[0])
         self.assertEqual(draussen.read_bytes(), vorher)
-        out, code = self.aufruf("--pruefen", "--bereich=arbeit", "--thema=pitch q4", "--", "Pitch.pptx")
+        out, code = self.aufruf("--pruefen", "--bereich=kunden", "--thema=pitch q4", "--", "Pitch.pptx")
         self.assertEqual(code, 0, out)
         self.assertIn("Nur geprüft", out)
         for falsch in ((str(pfad),), ("--", str(pfad), "x"), ("--unbekannt", "--", str(pfad))):

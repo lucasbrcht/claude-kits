@@ -26,14 +26,14 @@ class AblageTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.heim = Path(tmp.name).resolve() / "heim"
         self.daten = Path(tmp.name).resolve() / "daten"
-        self.downloads = self.heim / "Library" / "Mobile Documents" / "com~apple~CloudDocs" / "Downloads"
+        self.downloads = self.heim / "Ablage"
         self.sharepoint = self.heim / "Library" / "CloudStorage" / "OneDrive-Firma" / "Team - Dokumente" / "Vertrieb"
         for o in (self.daten, self.downloads, self.sharepoint, self.heim / "Documents", self.heim / ".geheim"):
             o.mkdir(parents=True)
         self.original = self.sharepoint / "Pitch.pptx"
         self.original.write_bytes(b"PK original")
-        self.cfg = {"ablage": {"privat": str(self.downloads / "Claude Personal"),
-                               "arbeit": str(self.downloads / "Claude Work")}}
+        self.cfg = {"ablage": {"intern": str(self.downloads / "Intern"),
+                               "kunden": str(self.downloads / "Kunden")}}
         (self.daten / "config.json").write_text(json.dumps(self.cfg))
         self.geoeffnet = self.daten / "geoeffnet.txt"
         programm = Path(tmp.name) / "oeffnen.sh"
@@ -57,21 +57,88 @@ class AblageTest(unittest.TestCase):
         return out.getvalue(), None
 
     def holen(self, thema="Pitch Q4", pfad=None, *schalter):
-        return self.lauf("holen", "--bereich=arbeit", f"--thema={thema}", *schalter, "--", str(pfad or self.original))
+        return self.lauf("holen", "--bereich=kunden", f"--thema={thema}", *schalter, "--", str(pfad or self.original))
 
     @property
     def kopie(self):
-        return self.downloads / "Claude Work" / "Pitch Q4" / "Pitch.pptx"
+        return self.downloads / "Kunden" / "Pitch Q4" / "Pitch.pptx"
 
     def herkunft(self):
         return json.loads((self.daten / "ablage.json").read_text())["kopien"]
+
+    # ---------- Orte der Ablage (8.3) ----------
+    def orte_mit(self, **ablage_block):
+        self.cfg["ablage"] = ablage_block
+        (self.daten / "config.json").write_text(json.dumps(self.cfg))
+        return self.lauf("liste")
+
+    def test_ohne_eintrag_gilt_standard(self):
+        for cfg in ({"motor": {}}, {"ablage": {}}, {"ablage": {"_hinweis": "x", "aufbewahren_tage": 30}}):
+            with self.subTest(cfg=cfg):
+                self.assertEqual(ablage.ablage(cfg), {"": self.heim / "Claude"})
+        (self.daten / "config.json").unlink()
+        self.assertEqual(ablage.config(), {})
+        out, fehler = self.lauf("holen", "--thema=Pitch Q4", "--", str(self.original))
+        self.assertIsNone(fehler)
+        self.assertEqual((self.heim / "Claude" / "Pitch Q4" / "Pitch.pptx").read_bytes(), b"PK original")
+        self.assertIn("In Cowork: Claude/Pitch Q4/Pitch.pptx", out)
+        self.assertIn(f"Ablage: {self.heim / 'Claude'} (1 Themen)", self.lauf("liste")[0])
+
+    def test_ordner_frei_waehlbar(self):
+        ort = self.heim / "Library" / "CloudStorage" / "Irgendwo" / "Ablage"
+        out, fehler = self.orte_mit(ordner=str(ort))
+        self.assertIsNone(fehler)
+        self.assertIn(f"Ablage: {ort} (noch leer)", out)
+        self.assertIsNone(self.lauf("holen", "--thema=T", "--", str(self.original))[1])
+        self.assertTrue((ort / "T" / "Pitch.pptx").is_file())
+        fehler = self.lauf("holen", "--bereich=kunden", "--thema=T", "--", str(self.original))[1]
+        self.assertIn("keine Bereiche, bereich weglassen", str(fehler))
+
+    def test_bereiche_frei_benannt(self):
+        out, fehler = self.orte_mit(ordner=str(self.heim / "A"), projekt_1=str(self.heim / "P1"), aufbewahren_tage=7)
+        self.assertIsNone(fehler)
+        self.assertIn("Bereich projekt_1:", out)
+        self.assertIn("Ablage:", out)
+        self.orte_mit(kunden=str(self.heim / "K"), intern=str(self.heim / "I"))
+        self.assertIn("bereich angeben: kunden, intern",
+                      str(self.lauf("holen", "--thema=T", "--", str(self.original))[1]))
+        self.assertIn("Bereich x gibt es nicht. Vorhanden: kunden, intern",
+                      str(self.lauf("holen", "--bereich=x", "--thema=T", "--", str(self.original))[1]))
+        for block, text in (({"Gross": "/a"}, "kein Name"), ({"kunden": "relativ"}, "absolut oder mit ~"),
+                            ({"kunden": 3}, "absolut oder mit ~"), ({"aufbewahren_tage": -1}, "Zahl von Tagen")):
+            with self.subTest(block=block):
+                self.assertIn(text, str(self.orte_mit(**block)[1]))
+        self.cfg["ablage"] = ["/a"]
+        (self.daten / "config.json").write_text(json.dumps(self.cfg))
+        self.assertIn("muss ein Objekt", str(self.lauf("liste")[1]))
+
+    def test_alte_themen_und_sicherungen(self):
+        self.holen()
+        alt = 1_000_000_000  # 2001
+        os.utime(self.kopie, (alt, alt))
+        out = self.lauf("liste")[0]
+        self.assertIn("älter als 90 Tage", out)
+        self.assertIn("Aufräumen vorschlagen", out)
+        self.cfg["ablage"]["aufbewahren_tage"] = 0
+        (self.daten / "config.json").write_text(json.dumps(self.cfg))
+        self.assertNotIn("älter als", self.lauf("liste")[0])
+        wurzel = self.daten / "ablage-sicherung"
+        for name, zeit in (("alt", alt), ("frisch", None), ("eigen", alt)):
+            (wurzel / name).mkdir(parents=True)
+            (wurzel / name / "a.pptx").write_bytes(b"PK")
+            if zeit:
+                os.utime(wurzel / name / "a.pptx", (zeit, zeit))
+        ablage.sicherungen_aufraeumen(wurzel, 0, behalten=wurzel / "eigen")
+        self.assertEqual(len(list(wurzel.iterdir())), 3)  # 0 behält alle
+        ablage.sicherungen_aufraeumen(wurzel, 90, behalten=wurzel / "eigen")
+        self.assertEqual(sorted(p.name for p in wurzel.iterdir()), ["eigen", "frisch"])
 
     # ---------- holen ----------
     def test_holen_legt_ordner_und_kopie_an(self):
         out, fehler = self.holen()
         self.assertIsNone(fehler)
         self.assertEqual(self.kopie.read_bytes(), b"PK original")
-        self.assertIn("In Cowork: Downloads/Claude Work/Pitch Q4/Pitch.pptx", out)
+        self.assertIn("In Cowork: Kunden/Pitch Q4/Pitch.pptx", out)
         self.assertEqual(sorted(p.name for p in self.sharepoint.iterdir()), ["Pitch.pptx"])  # nichts neben dem Original
         self.assertEqual(sorted(p.name for p in self.kopie.parent.iterdir()), ["Pitch.pptx"])  # keine Hilfsdateien
         eintrag = self.herkunft()[str(self.kopie)]
@@ -85,7 +152,7 @@ class AblageTest(unittest.TestCase):
         self.assertIsNone(fehler)
         self.assertIn("gibt es schon", out)
         self.assertEqual(self.kopie.read_bytes(), b"PK iteration 2")  # Iterationen bleiben
-        self.assertEqual([p.name for p in (self.downloads / "Claude Work").iterdir()], ["Pitch Q4"])
+        self.assertEqual([p.name for p in (self.downloads / "Kunden").iterdir()], ["Pitch Q4"])
 
     def test_neu_nur_ohne_offene_aenderungen(self):
         self.holen()
@@ -143,11 +210,11 @@ class AblageTest(unittest.TestCase):
         self.holen()
         self.kopie.write_bytes(b"PK neue Fassung")
         inode = self.original.stat().st_ino
-        out, fehler = self.lauf("uebertragen", "--bereich=arbeit", "--thema=Pitch Q4", "--", "Pitch.pptx")
+        out, fehler = self.lauf("uebertragen", "--bereich=kunden", "--thema=Pitch Q4", "--", "Pitch.pptx")
         self.assertIsNone(fehler)
         self.assertIn("Vorschau", out)
         self.assertEqual(self.original.read_bytes(), b"PK original")
-        out, fehler = self.lauf("--ausfuehren", "uebertragen", "--bereich=arbeit", "--thema=Pitch Q4", "--",
+        out, fehler = self.lauf("--ausfuehren", "uebertragen", "--bereich=kunden", "--thema=Pitch Q4", "--",
                                 "Pitch.pptx")
         self.assertIsNone(fehler)
         self.assertEqual(self.original.read_bytes(), b"PK neue Fassung")
@@ -157,7 +224,7 @@ class AblageTest(unittest.TestCase):
         self.assertEqual(sicherung.read_bytes(), b"PK original")
         # weitere Iteration nach dem Übertragen, das Original trägt jetzt den neuen Stand
         self.kopie.write_bytes(b"PK dritte Fassung")
-        _out, fehler = self.lauf("--ausfuehren", "uebertragen", "--bereich=arbeit", "--thema=Pitch Q4", "--",
+        _out, fehler = self.lauf("--ausfuehren", "uebertragen", "--bereich=kunden", "--thema=Pitch Q4", "--",
                                  "Pitch.pptx")
         self.assertIsNone(fehler)
         self.assertEqual(self.original.read_bytes(), b"PK dritte Fassung")
@@ -165,7 +232,7 @@ class AblageTest(unittest.TestCase):
 
     def test_ausfuehren_nur_vorn(self):
         self.holen()
-        _out, fehler = self.lauf("uebertragen", "--ausfuehren", "--bereich=arbeit", "--thema=Pitch Q4", "--",
+        _out, fehler = self.lauf("uebertragen", "--ausfuehren", "--bereich=kunden", "--thema=Pitch Q4", "--",
                                  "Pitch.pptx")
         self.assertIn("direkt hinter dem Skript", str(fehler))
         self.assertTrue(str(self.lauf("--ausfuehren", "liste")[1]).startswith("2 "))
@@ -174,7 +241,7 @@ class AblageTest(unittest.TestCase):
         self.holen()
         self.kopie.write_bytes(b"PK neue Fassung")
         self.original.write_bytes(b"PK von anderen")
-        _out, fehler = self.lauf("--ausfuehren", "uebertragen", "--bereich=arbeit", "--thema=Pitch Q4", "--",
+        _out, fehler = self.lauf("--ausfuehren", "uebertragen", "--bereich=kunden", "--thema=Pitch Q4", "--",
                                  "Pitch.pptx")
         self.assertIn("seit dem Holen geändert", fehler)
         self.assertEqual(self.original.read_bytes(), b"PK von anderen")
@@ -184,22 +251,22 @@ class AblageTest(unittest.TestCase):
         self.kopie.write_bytes(b"PK neue Fassung")
         sperre = self.sharepoint / "~$Pitch.pptx"
         sperre.write_bytes(b"")
-        args = ("--ausfuehren", "uebertragen", "--bereich=arbeit", "--thema=Pitch Q4", "--", "Pitch.pptx")
+        args = ("--ausfuehren", "uebertragen", "--bereich=kunden", "--thema=Pitch Q4", "--", "Pitch.pptx")
         self.assertIn("in Office geöffnet", str(self.lauf(*args)[1]))
         sperre.unlink()
         self.original.rename(self.sharepoint / "Umbenannt.pptx")
         self.assertIn("fehlt am alten Ort", str(self.lauf(*args)[1]))
 
     def test_ohne_herkunft_nicht_uebertragbar(self):
-        ordner = self.downloads / "Claude Work" / "Frei"
+        ordner = self.downloads / "Kunden" / "Frei"
         ordner.mkdir(parents=True)
         (ordner / "x.docx").write_bytes(b"x")
-        _out, fehler = self.lauf("--ausfuehren", "uebertragen", "--bereich=arbeit", "--thema=Frei", "--", "x.docx")
+        _out, fehler = self.lauf("--ausfuehren", "uebertragen", "--bereich=kunden", "--thema=Frei", "--", "x.docx")
         self.assertIn("keine bekannte Herkunft", fehler)
 
     def test_unveraendert_nichts_zu_tun(self):
         self.holen()
-        out, fehler = self.lauf("--ausfuehren", "uebertragen", "--bereich=arbeit", "--thema=Pitch Q4", "--",
+        out, fehler = self.lauf("--ausfuehren", "uebertragen", "--bereich=kunden", "--thema=Pitch Q4", "--",
                                 "Pitch.pptx")
         self.assertIsNone(fehler)
         self.assertIn("nichts zu übertragen", out)
@@ -212,13 +279,13 @@ class AblageTest(unittest.TestCase):
         self.assertIsNone(fehler)
         self.assertIn("- Pitch Q4", out)
         self.assertIn("Pitch.pptx: aus Vertrieb, geändert, nicht übertragen", out)
-        self.assertIn("privat:", out)
-        out, _ = self.lauf("herkunft", "--bereich=arbeit", "--thema=Pitch Q4", "--", "Pitch.pptx")
+        self.assertIn("Bereich intern:", out)
+        out, _ = self.lauf("herkunft", "--bereich=kunden", "--thema=Pitch Q4", "--", "Pitch.pptx")
         self.assertIn(f"Original: {self.original}", out)
 
     def test_zeigen_nur_in_ablage(self):
         self.holen()
-        out, fehler = self.lauf("zeigen", "--bereich=arbeit", "--thema=Pitch Q4", "--", "Pitch.pptx")
+        out, fehler = self.lauf("zeigen", "--bereich=kunden", "--thema=Pitch Q4", "--", "Pitch.pptx")
         self.assertIsNone(fehler)
         self.assertEqual(self.geoeffnet.read_text().strip().split("|"), [str(self.kopie)])
         pdf = self.kopie.parent / "Bericht.pdf"
@@ -240,7 +307,7 @@ class AblageTest(unittest.TestCase):
     def test_ablage_datei_fuer_andere_skripte(self):
         self.holen()
         cfg = ablage.config()
-        self.assertEqual(ablage.ablage_datei(cfg, "arbeit", "Pitch Q4", "Pitch.pptx"), self.kopie)
+        self.assertEqual(ablage.ablage_datei(cfg, "kunden", "Pitch Q4", "Pitch.pptx"), self.kopie)
         self.assertEqual(ablage.ablage_datei(cfg, "", "", str(self.kopie)), self.kopie.resolve())
         with self.assertRaisesRegex(SystemExit, "Nur Arbeitskopien in der Ablage"):
             ablage.ablage_datei(cfg, "", "", str(self.original))
@@ -251,13 +318,13 @@ class AblageTest(unittest.TestCase):
     def test_anlegen_nimmt_neue_datei_auf(self):
         """Eine Datei, die der Skill pptx im Thema gebaut hat, wird Arbeitskopie ohne Original: Ausgang im
         Datenordner, liste und herkunft nennen das, übertragen bricht ab."""
-        ordner = self.downloads / "Claude Work" / "All Hands"
+        ordner = self.downloads / "Kunden" / "All Hands"
         ordner.mkdir(parents=True)
         neu = ordner / "OnePager.pptx"
         neu.write_bytes(b"PK neu")
-        self.assertIn("keine bekannte Herkunft", str(self.lauf("herkunft", "--bereich=arbeit", "--thema=All Hands",
+        self.assertIn("keine bekannte Herkunft", str(self.lauf("herkunft", "--bereich=kunden", "--thema=All Hands",
                                                                   "--", "OnePager.pptx")[1]))
-        out, fehler = self.lauf("anlegen", "--bereich=arbeit", "--thema=all hands", "--", "OnePager.pptx")
+        out, fehler = self.lauf("anlegen", "--bereich=kunden", "--thema=all hands", "--", "OnePager.pptx")
         self.assertIsNone(fehler)
         self.assertIn(f"Neue Datei: {neu}", out)
         self.assertIn("nicht übertragbar", out)
@@ -268,15 +335,15 @@ class AblageTest(unittest.TestCase):
         self.assertEqual(ausgang.read_bytes(), b"PK neu")
         self.assertTrue(str(ausgang).startswith(str(self.daten / "ablage-ausgang")))
         self.assertEqual(sorted(p.name for p in ordner.iterdir()), ["OnePager.pptx"])  # nichts neben der Datei
-        out, _ = self.lauf("herkunft", "--bereich=arbeit", "--thema=All Hands", "--", "OnePager.pptx")
+        out, _ = self.lauf("herkunft", "--bereich=kunden", "--thema=All Hands", "--", "OnePager.pptx")
         self.assertIn(f"Ausgang: {ausgang}", out)
         self.assertNotIn("Original:", out)
         self.assertIn("OnePager.pptx: neu angelegt, nicht übertragbar", self.lauf("liste")[0])
         neu.write_bytes(b"PK geaendert")
-        _out, fehler = self.lauf("--ausfuehren", "uebertragen", "--bereich=arbeit", "--thema=All Hands", "--",
+        _out, fehler = self.lauf("--ausfuehren", "uebertragen", "--bereich=kunden", "--thema=All Hands", "--",
                                  "OnePager.pptx")
         self.assertIn("kein Original", fehler)
-        self.assertIn("schon Arbeitskopie", str(self.lauf("anlegen", "--bereich=arbeit", "--thema=All Hands", "--",
+        self.assertIn("schon Arbeitskopie", str(self.lauf("anlegen", "--bereich=kunden", "--thema=All Hands", "--",
                                                          "OnePager.pptx")[1]))
         self.assertIn("arbeitskopie anlegen", str(self.holen("Anderes", neu)[1]))  # holen aus der Ablage: Hinweis
 
@@ -287,42 +354,44 @@ class AblageTest(unittest.TestCase):
         with zipfile.ZipFile(vorlage, "w") as z:
             z.writestr("[Content_Types].xml", typ + b'presentationml.template.main+xml"/>')
             z.writestr("ppt/presentation.xml", "<p:presentation/>")
-        out, fehler = self.lauf("anlegen", "--bereich=arbeit", "--thema=All Hands", f"--vorlage={vorlage}", "--",
+        out, fehler = self.lauf("anlegen", "--bereich=kunden", "--thema=All Hands", f"--vorlage={vorlage}", "--",
                                 "OnePager.pptx")
         self.assertIsNone(fehler, out)
-        neu = self.downloads / "Claude Work" / "All Hands" / "OnePager.pptx"
+        neu = self.downloads / "Kunden" / "All Hands" / "OnePager.pptx"
         with zipfile.ZipFile(neu) as z:
             self.assertIn(b"presentationml.presentation.main+xml", z.read("[Content_Types].xml"))
         self.assertEqual(sorted(p.name for p in self.sharepoint.iterdir()), ["Master.potx", "Pitch.pptx"])
         self.assertIn(f"Vorlage: {vorlage}", out)
         self.assertIn("aus Vorlage Master.potx", self.lauf("liste")[0])
         # gleiche Datei noch einmal, falsche Endung, Vorlage aus der Ablage, --vorlage nur für anlegen
-        self.assertIn("schon Arbeitskopie", str(self.lauf("anlegen", "--bereich=arbeit", "--thema=All Hands",
+        self.assertIn("schon Arbeitskopie", str(self.lauf("anlegen", "--bereich=kunden", "--thema=All Hands",
                                                          f"--vorlage={vorlage}", "--", "OnePager.pptx")[1]))
-        self.assertIn("wird eine .pptx", str(self.lauf("anlegen", "--bereich=arbeit", "--thema=All Hands",
+        self.assertIn("wird eine .pptx", str(self.lauf("anlegen", "--bereich=kunden", "--thema=All Hands",
                                                         f"--vorlage={vorlage}", "--", "Brief.docx")[1]))
-        self.assertIn("Endung", str(self.lauf("anlegen", "--bereich=arbeit", "--thema=All Hands", "--", "x.potx")[1]))
-        out, fehler = self.lauf("anlegen", "--bereich=arbeit", "--thema=Zweites", f"--vorlage={neu}", "--",
+        self.assertIn("Endung", str(self.lauf("anlegen", "--bereich=kunden", "--thema=All Hands", "--", "x.potx")[1]))
+        out, fehler = self.lauf("anlegen", "--bereich=kunden", "--thema=Zweites", f"--vorlage={neu}", "--",
                                 "Kopie.pptx")
         self.assertIsNone(fehler, out)
-        self.assertEqual(self.lauf("holen", "--bereich=arbeit", "--thema=X", f"--vorlage={vorlage}", "--",
+        self.assertEqual(self.lauf("holen", "--bereich=kunden", "--thema=X", f"--vorlage={vorlage}", "--",
                                    str(self.original))[1][:1], "2")
 
     def test_anlegen_raeumt_alte_ausgaenge_auf(self):
-        ordner = self.downloads / "Claude Work" / "Neu"
+        ordner = self.downloads / "Kunden" / "Neu"
         ordner.mkdir(parents=True)
         for name in ("a.pptx", "b.pptx"):
             (ordner / name).write_bytes(b"PK " + name.encode())
-            self.lauf("anlegen", "--bereich=arbeit", "--thema=Neu", "--", name)
+            self.lauf("anlegen", "--bereich=kunden", "--thema=Neu", "--", name)
         self.assertEqual(len(list((self.daten / "ablage-ausgang").iterdir())), 2)
         (ordner / "a.pptx").rename(ordner.parent / "weg.pptx")  # der Nutzer verschiebt sie
         (ordner / "c.pptx").write_bytes(b"PK c")
-        self.lauf("anlegen", "--bereich=arbeit", "--thema=Neu", "--", "c.pptx")
+        self.lauf("anlegen", "--bereich=kunden", "--thema=Neu", "--", "c.pptx")
         self.assertEqual(len(list((self.daten / "ablage-ausgang").iterdir())), 2)
 
     def test_ohne_abschnitt_ablage(self):
         (self.daten / "config.json").write_text(json.dumps({"motor": {}}))
-        self.assertIn("Abschnitt ablage", str(self.holen()[1]))
+        self.assertIn("keine Bereiche", str(self.holen()[1]))
+        self.assertIsNone(self.lauf("holen", "--thema=Pitch Q4", "--", str(self.original))[1])
+        self.assertTrue((self.heim / "Claude" / "Pitch Q4" / "Pitch.pptx").is_file())
 
 
 if __name__ == "__main__":

@@ -83,11 +83,11 @@ class OfficeTest(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="office-test-")).resolve()
         self.heim = self.tmp / "heim"
         self.daten = self.heim / "Library" / "Application Support" / "Claude Kits" / "office"
-        self.ablage = self.heim / "Downloads" / "Claude Work"
+        self.ablage = self.heim / "Ablage" / "Kunden"
         self.thema = self.ablage / "Pitch Q4"
         for o in (self.daten, self.thema):
             o.mkdir(parents=True)
-        self.cfg = {"ablage": {"arbeit": str(self.ablage)},
+        self.cfg = {"ablage": {"kunden": str(self.ablage)},
                     "motor": {"gesperrt": ["~/Kontext"], "umgebung": {"FONTCONFIG_FILE": "/x/fonts.conf",
                                                                        "DYLD_INSERT_LIBRARIES": "/x/böse.dylib"}}}
         (self.daten / "config.json").write_text(json.dumps(self.cfg))
@@ -122,7 +122,7 @@ class OfficeTest(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
     def pdf(self, datei, *mehr, thema="Pitch Q4"):
-        return self.lauf("pdf", "--bereich=arbeit", f"--thema={thema}", *mehr, "--", datei)
+        return self.lauf("pdf", "--bereich=kunden", f"--thema={thema}", *mehr, "--", datei)
 
     def aufrufe(self) -> str:
         p = self.bin / "soffice.txt"
@@ -193,9 +193,9 @@ class OfficeTest(unittest.TestCase):
             code, _out, err = self.pdf(datei, thema=thema)
             self.assertEqual(code, 2, (datei, thema, err))
             self.assertIn(text, err, (datei, thema))
-        code, _out, err = self.lauf("pdf", "--bereich=privat", "--thema=Pitch Q4", "--", "x.pptx")
+        code, _out, err = self.lauf("pdf", "--bereich=intern", "--thema=Pitch Q4", "--", "x.pptx")
         self.assertEqual(code, 2)
-        self.assertIn("keine Ablage eingetragen", err)
+        self.assertIn("Bereich intern gibt es nicht", err)
         self.assertEqual(self.aufrufe(), "", "LibreOffice lief nie")
 
     def test_ablage_und_zwischenordner_als_verweis(self):
@@ -244,17 +244,17 @@ class OfficeTest(unittest.TestCase):
         (self.bin / "soffice").write_text("#!/bin/bash\nsleep 5\n")
         (self.thema / "Deck.pptx").write_text("x")
         with contextlib.redirect_stderr(io.StringIO()) as err, contextlib.redirect_stdout(io.StringIO()):
-            code = self.o.cmd_pdf(self.cfg, "arbeit", "Pitch Q4", "Deck.pptx", [], False, zeitlimit=1)
+            code = self.o.cmd_pdf(self.cfg, "kunden", "Pitch Q4", "Deck.pptx", [], False, zeitlimit=1)
         self.assertEqual(code, 1)
         self.assertIn("LibreOffice hängt seit 1 Sekunden", err.getvalue())
         self.assertEqual(list((self.daten / "staging").iterdir()), [])
 
     def test_aufruf_falsch(self):
         self.assertEqual(self.lauf()[0], 2)
-        self.assertEqual(self.lauf("pdf", "--bereich=arbeit", "--thema=T")[0], 2)
-        self.assertEqual(self.lauf("pdf", "--ber=arbeit", "--thema=T", "--", "a.pptx")[0], 2)  # keine Abkürzungen
-        self.assertEqual(self.lauf("loeschen", "--bereich=arbeit", "--thema=T", "--", "a.pptx")[0], 2)
-        self.assertEqual(self.lauf("nachrechnen", "--bereich=arbeit", "--thema=T", "--seiten=1", "--", "a.xlsx")[0], 2)
+        self.assertEqual(self.lauf("pdf", "--bereich=kunden", "--thema=T")[0], 2)
+        self.assertEqual(self.lauf("pdf", "--ber=kunden", "--thema=T", "--", "a.pptx")[0], 2)  # keine Abkürzungen
+        self.assertEqual(self.lauf("loeschen", "--bereich=kunden", "--thema=T", "--", "a.pptx")[0], 2)
+        self.assertEqual(self.lauf("nachrechnen", "--bereich=kunden", "--thema=T", "--seiten=1", "--", "a.xlsx")[0], 2)
         self.cfg["motor"]["gesperrt"] = "~/Kontext"
         (self.daten / "config.json").write_text(json.dumps(self.cfg))
         (self.thema / "Deck.pptx").write_text("x")
@@ -264,7 +264,7 @@ class OfficeTest(unittest.TestCase):
 
     # ---------- nachrechnen ----------
     def nachrechnen(self, datei):
-        return self.lauf("nachrechnen", "--bereich=arbeit", "--thema=Pitch Q4", "--", datei)
+        return self.lauf("nachrechnen", "--bereich=kunden", "--thema=Pitch Q4", "--", datei)
 
     def test_nachrechnen_meldet_fehler_je_zelle(self):
         kopie = mappe(self.thema / "Liste.xlsx", FEHLER_ZELLEN)
