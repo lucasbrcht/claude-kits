@@ -38,10 +38,21 @@ Fest für jedes Modell. Nicht mehr suchen, nicht weniger, keine weiteren Quellen
 
 Fehlt etwas, das nur der Nutzer beheben kann, das in einem Satz sagen, den Text aus `texte.md` zeigen und anhalten oder die Quelle überspringen, nicht lange probieren:
 - **Cowork ohne Projekt mit Ordner:** Das Projekt für den Grundbereich (meist Privat) kommt immer zuerst. Text Projekt anlegen, dann anhalten. Die Einrichtung startet danach neu in einer Aufgabe dieses Projekts.
-- **Werkzeuge von `apple` fehlen:** Plugin nicht installiert oder der Server startet nicht. Text Plugins, dann anhalten.
+- **Werkzeuge von `apple` fehlen:** Plugin nicht installiert oder der Server startet nicht. Text Plugins zeigen und fragen, ob der Nutzer erst `apple` einrichten oder ohne weitermachen will. Ohne `apple` gilt der Abschnitt Ohne apple.
 - **`kontakte` oder ein Chat-Werkzeug meldet fehlenden Zugriff:** Festplattenvollzugriff fehlt. `einstellungen` mit `freigabe` aufrufen (öffnet Systemeinstellungen und Finder), dann nur den Punkt Festplattenvollzugriff aus dem Text Freigaben zeigen. Danach Claude neu starten, die Einrichtung macht beim nächsten Aufruf weiter.
 - **WhatsApp fehlt am Mac oder der Nutzer nutzt es nicht, Plugin `chat` fehlt:** die Zeilen zu WhatsApp und iMessage überspringen, kein Stilprofil dafür.
 - **Dialog am Mac abgelehnt oder nicht gesehen:** `einstellungen_schreiben` meldet es. Den Nutzer bitten, auf den Mac zu schauen, dann einmal erneut.
+
+## Ohne apple
+
+Kontextordner, Interview, Profil, Index, Cowork-Texte und Dokumente mit `office` laufen wie beschrieben. Es entfallen, weil die Werkzeuge fehlen:
+- Schritt 3: `kontakte` zur Probe, Name und Mailadressen bleiben Freitext.
+- Schritt 4: Konten, Kalender und die `config.json` von `apple` und `chat`. Der Teil Dokumente bleibt.
+- Schritt 5: Vorschläge aus Mail, Kalender und Kontakten. Mit `chat` bleiben die Chats, sonst nur die offene Frage nach wichtigen Personen.
+- Schritt 7: die Stilprofile. Die Schreibregeln aus Runde 3 stehen im Profil.
+- Schritt 10: der Festplattenvollzugriff über `einstellungen`.
+
+In `profil.md` und im Index die Zeilen zu Mail, Kalender und Stilprofilen streichen statt `OFFEN` lassen. In die Prüfliste: Plugin `apple` lässt sich später nachholen, dann mit "Neues Konto" die Schritte 3 und 4.
 
 ## Kontextordner (Schritt 2)
 
@@ -58,7 +69,7 @@ Aus `vorlagen/` im Skill-Ordner, je Datei mit Write, nur was fehlt. Ohne Rückfr
   einrichtung/              instructions.md und pruefliste.md aus Schritt 9
 ```
 
-Personen gehören ins Wissen des Projekts, nie in `profil.md` oder die Instructions. Ohne Arbeitskonto `arbeit-personen.md` weglassen und die Zeile im Index streichen. Liegt der gewünschte Ort in iCloud Drive oder einem anderen Cloud-Ordner, darauf hinweisen und den Standard empfehlen.
+Personen gehören ins Wissen des Projekts, nie in `profil.md` oder die Instructions. Ohne Arbeitskonto `arbeit-personen.md` weglassen und die Zeile im Index streichen.
 
 ## config.json der Plugins (Schritte 3 und 4)
 
@@ -67,7 +78,7 @@ Personen gehören ins Wissen des Projekts, nie in `profil.md` oder die Instructi
 - `apple`, Abschnitt `mail`: `accounts`, `profiles.privat` (Konto, Name, eigene Adresse aus der Frage, nicht aus Kontakte), `profiles.arbeit` nur mit Arbeitskonto, sonst den Block und das zweite Konto streichen, `default_profile` privat, `anhang_ordner`, `noise`, `search` und `triage` wie in der Vorlage.
 - `apple`, Abschnitt `kalender`: `default_calendar`, `allowed_calendars` (private und gemeinsame Kalender, die der Nutzer beschreiben lassen will), `arbeitskalender` (Exchange, sonst leer), Rest wie in der Vorlage ohne Platzhalter.
 - `apple`, Abschnitte `kontakte` (`eigene_mails`), `notizen` und `reminders` (Ausschlüsse und geteilte Listen nur auf Nennung, sonst leere Listen).
-- `apple`, Abschnitt `pdf`: `ordner` mit dem Downloads-Ordner, den `einstellungen` in der letzten Zeile nennt (iCloud Drive, wenn vorhanden, sonst `~/Downloads`), weitere Ordner nur auf Nennung.
+- `apple`, Abschnitt `pdf`: `ordner` mit dem Ordner der Ablage, den `office_einstellungen` nennt, ohne `office` `~/Claude`. Weitere Ordner nur auf Nennung.
 - `chat` mit `plugin` chat, nur diese Abschnitte, alles andere hat Standardwerte: `me` (Vorname), `me_names` (Vorname und Spitzname), `forbidden_chars` aus Runde 3 des Interviews (leere Liste, wenn der Nutzer nichts ausschließt, sonst zum Beispiel Gedankenstriche, Auslassungspunkte, Semikolon), `excluded_chats` nur, wenn der Nutzer welche nennt.
 
 ## Dokumente mit Plugin office (Schritt 4)

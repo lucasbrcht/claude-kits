@@ -232,6 +232,21 @@ class Pruefungen(PaketTest):
         (self.plugin / "skills" / "demo" / "SKILL.md").write_text(SKILL + "{{KIT}}\n" + "x" * 9000, encoding="utf-8")
         self.assertEqual({s for s, _t in paket.skill_pruefung()}, {"FEHLER", "WARNUNG"})
 
+    def test_cloud_ordner_in_vorlagen(self):
+        vorlage = self.plugin / "config.example.json"
+        self.assertEqual(paket.cloud_pruefung(), [("OK", "Vorlagen: 0 config.example.json ohne Cloud-Ordner")])
+        vorlage.write_text(json.dumps({"_hinweis": "nicht ~/Library/Mobile Documents", "pdf": {
+            "_hinweis": "etwa ~/Library/CloudStorage", "ordner": ["~/Claude"]}}), encoding="utf-8")
+        self.assertEqual([s for s, _t in paket.cloud_pruefung()], ["OK"])
+        vorlage.write_text(json.dumps({"pdf": {"ordner": ["~/Library/Mobile Documents/com~apple~CloudDocs/x"]},
+                                       "ablage": {"ordner": "~/Library/CloudStorage/OneDrive"}}), encoding="utf-8")
+        msgs = paket.cloud_pruefung()
+        self.assertEqual([s for s, _t in msgs], ["FEHLER", "FEHLER"])
+        self.assertIn("pdf.ordner[0]", msgs[0][1])
+        self.assertIn("ablage.ordner", msgs[1][1])
+        vorlage.write_text("{", encoding="utf-8")
+        self.assertEqual(paket.cloud_pruefung()[0][0], "FEHLER")
+
     def test_gleiche_dateien(self):
         for pl, inhalt in (("chat", "a"), ("apple", "b")):
             (self.paket / "plugins" / pl).mkdir(parents=True)
@@ -401,7 +416,7 @@ class EchtesPaket(unittest.TestCase):
 
     def test_pruefungen_ohne_fehler(self):
         msgs = (paket.skill_pruefung() + paket.gleichstand_pruefung({}) + paket.sicherheit_pruefung()
-                + paket.doku_pruefung())
+                + paket.doku_pruefung() + paket.cloud_pruefung())
         self.assertEqual([t for s, t in msgs if s == "FEHLER"], [])
 
 

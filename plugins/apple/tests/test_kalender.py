@@ -200,7 +200,7 @@ class AddEvent(KitTest):
         self.assertEqual(self.gespeichert(), [])
 
     def test_mehrere_termine_in_einem_aufruf(self):
-        """V3.1.2, Befund 13 (Lucas 30.10., Option a): mehrere Zeiträume zum selben Titel, eine Vorschau und ein
+        """V3.1.2, Befund 13 (30.10., Option a): mehrere Zeiträume zum selben Titel, eine Vorschau und ein
         Speichern für alle, Ort und Notiz an jedem Termin."""
         samstage = ("2026-11-07", "2026-11-14", "2026-11-21", "2026-11-28", "2026-12-05")
         zeiten = [z for tag in samstage for z in (f"{tag} 14:00", f"{tag} 17:00")]

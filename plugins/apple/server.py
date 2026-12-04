@@ -14,7 +14,8 @@ Rückfrage, ein fremdes PDF gleichen Namens nur mit ersetzen und demselben Dialo
 
 Eine config.json im Datenordner mit Abschnitten mail, kalender, notizen, reminders, kontakte und pdf (Vorlage
 config.example.json). einstellungen und einstellungen_schreiben lesen und schreiben sie für den Skill einrichten, auch
-die der Plugins chat, service und office: In Cowork erreicht Claude den Datenordner nur über den Server.
+die der Plugins chat und service: In Cowork erreicht Claude den Datenordner nur über den Server. office hat dafür
+eigene Werkzeuge mit Prüfung gegen seine Vorlage.
 """
 from __future__ import annotations
 
@@ -30,10 +31,10 @@ import mcp_basis as mb
 from mcp_basis import Fehler, Werkzeug, langtext, opt, schalter, text, textliste, zahl
 
 NAME = "apple"
-VERSION = "8.1.2"
+VERSION = "8.2.0"
 WURZEL = Path(__file__).resolve().parent
 lauf = mb.Lauf(WURZEL, NAME)
-PLUGINS_DATEN = ("apple", "chat", "service", "office")  # Datenordner, die einstellungen lesen und schreiben darf
+PLUGINS_DATEN = ("apple", "chat", "service")  # Datenordner, die einstellungen lesen und schreiben darf
 
 S = {"type": "string"}
 B = {"type": "boolean"}
@@ -493,17 +494,6 @@ def vorlage() -> dict:
     return json.loads((WURZEL / "config.example.json").read_text(encoding="utf-8"))
 
 
-ICLOUD_DOWNLOADS = Path("Library") / "Mobile Documents" / "com~apple~CloudDocs" / "Downloads"
-
-
-def downloads_ordner() -> tuple:
-    """(Ordner mit ~, Art): Downloads in iCloud Drive, wenn es ihn gibt, sonst das klassische ~/Downloads. Für die
-    Einrichtung von pdf.ordner und ablage (Plugin office), in Cowork sieht Claude die Ordner am Mac nicht."""
-    if (mb.HEIM / ICLOUD_DOWNLOADS).is_dir():
-        return f"~/{ICLOUD_DOWNLOADS}", "iCloud Drive"
-    return "~/Downloads", "klassisch, ohne iCloud Drive"
-
-
 FREIGABE_SEITE = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
 
 
@@ -533,11 +523,7 @@ def einstellungen(a: dict) -> tuple:
     if schalter(a, "freigabe"):
         return freigabe_zeigen()
     plugin = plugin_wahl(a)
-    code, aus = mb.einstellungen_zeigen(plugin, vorlage() if plugin == NAME else None)
-    if plugin == NAME:
-        ordner, art = downloads_ordner()
-        aus += f"\nDownloads-Ordner für pdf: {ordner} ({art})"
-    return code, aus
+    return mb.einstellungen_zeigen(plugin, vorlage() if plugin == NAME else None)
 
 
 def einstellungen_schreiben(a: dict) -> tuple:

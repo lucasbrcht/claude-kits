@@ -40,7 +40,7 @@ Beispiele (nur zur Verdeutlichung):
 - **Erster Ordner** ist der, in dem die Unterlagen des Bereichs schon liegen (Use an existing folder), sonst ein neuer Ordner mit dem Namen des Projekts. Nie der Kontextordner selbst, außer im Projekt, dessen Wissen er ist (meist Privat, im Account der Firma Arbeit).
 - **Kontextordner** als weiterer Ordner in jedem Projekt desselben Accounts: Er bringt Index, Personen und Wissen. In Projekten mit Use account memory aus dazu die Zeile `<Kontextordner>: nur lesen, ändern nur auf meinen Zuruf` in den Instruktionen, damit nichts Vertrauliches in `wissen/` landet (Cowork kennt keinen Schreibschutz je Ordner).
 - Geteilte oder synchronisierte Bibliotheken (OneDrive, SharePoint, geteilte iCloud-Ordner) nur, wenn der Nutzer sie im Projekt will, mit derselben Zeile `nur lesen`.
-- Ordner in iCloud Drive gehen für Unterlagen. Der Kontextordner bleibt lokal mit eigenem Git.
+- Der Kontextordner bleibt lokal mit eigenem Git.
 
 ## Empfehlung zeigen
 

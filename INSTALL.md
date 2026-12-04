@@ -134,7 +134,7 @@ Liegt deine Mail bei Gmail, kann Claude dort auch im Text der Mails suchen. Link
 
 Was Claude über dich lernt, liegt in einem Ordner auf deinem Mac. Ein Projekt in Cowork verbindet ihn mit Claude.
 
-1. Im Finder deinen Benutzerordner öffnen (Cmd+Umschalt+H). Darin den Ordner `Claude Kits` anlegen und darin den Ordner `kontext`. Nicht in iCloud Drive.
+1. Im Finder deinen Benutzerordner öffnen (Cmd+Umschalt+H). Darin den Ordner `Claude Kits` anlegen und darin den Ordner `kontext`.
 2. In Claude in Cowork links **Projects**, dann **New project**. Name `Privat`, Beschreibung `Familie, Freunde, Haushalt und Freizeit`.
 3. Als Ordner **Use an existing folder** wählen und `Claude Kits/kontext` aussuchen.
 

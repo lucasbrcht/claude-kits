@@ -310,26 +310,18 @@ class Einrichtung(unittest.TestCase):
         self.assertEqual([k for k in server.vorlage() if not k.startswith("_")],
                          ["mail", "kalender", "notizen", "reminders", "kontakte", "pdf"])
 
-    def test_office_ueber_einstellungen(self):
-        """8.0: Die Einrichtung schreibt ablage in die config.json von office, mit dem Downloads-Ordner als Hilfe."""
-        office = self.ordner / "office"
-        with mock.patch.object(mb, "datenordner_pfad", lambda plugin: office if plugin == "office" else self.ordner):
-            fehler, aus = self.rufe("einstellungen_schreiben",
-                                    {"plugin": "office", "werte": {"ablage": {"privat": "~/Downloads/Claude Personal"}}})
-            self.assertFalse(fehler, aus)
-            self.assertEqual(json.loads((office / "config.json").read_text())["ablage"]["privat"],
-                             "~/Downloads/Claude Personal")
-            # Einrichtung 8.0: suche und motor in einem Aufruf, ablage bleibt
-            fehler, aus = self.rufe("einstellungen_schreiben", {"plugin": "office", "werte": {
-                "suche": {"ordner": ["~/Documents"]}, "motor": {"gesperrt": ["~/Claude Kits/kontext"]}}})
-            self.assertFalse(fehler, aus)
-            cfg = json.loads((office / "config.json").read_text())
-            self.assertEqual(sorted(cfg), ["ablage", "motor", "suche"])
-            self.assertEqual(cfg["motor"]["gesperrt"], ["~/Claude Kits/kontext"])
-            fehler, aus = self.rufe("einstellungen", {"plugin": "office"})
-        self.assertFalse(fehler)
-        self.assertNotIn("Downloads-Ordner", aus)  # 8.3: den Ort der Ablage nennt office selbst
-        self.assertIn("Downloads-Ordner für pdf", self.rufe("einstellungen", {})[1])
+    def test_office_nicht_ueber_einstellungen(self):
+        """8.2: office schreibt seine config.json mit eigenen Werkzeugen und Prüfung gegen seine Vorlage."""
+        for name, args in (("einstellungen", {"plugin": "office"}),
+                           ("einstellungen_schreiben", {"plugin": "office", "werte": {"ablage": {"ordner": "~/x"}}})):
+            fehler, aus = self.rufe(name, args)
+            self.assertTrue(fehler, name)
+            self.assertIn("plugin ist apple, chat, service", aus)
+        self.assertFalse((self.ordner / "office").exists())
+        fehler, aus = self.rufe("einstellungen", {})
+        self.assertFalse(fehler, aus)
+        self.assertNotIn("Downloads-Ordner", aus)
+        self.assertNotIn("Mobile Documents", aus)
         self.assertIn("gibt es nicht", self.rufe("einstellungen_schreiben", {"werte": {"ablage": {}}})[1])
 
     def test_schreiben_nur_nach_vorlage_und_dialog(self):

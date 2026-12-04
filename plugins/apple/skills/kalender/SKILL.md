@@ -14,7 +14,7 @@ Apple Kalender über die Werkzeuge des MCP-Servers `apple`. Sie laufen am Mac, i
 | `termin_verschieben` | eigene Termine ohne Teilnehmer verschieben oder mit `nach_kalender` umlegen | schreiben |
 | `termin_mit_nachfrage` | Termin im Arbeitskalender anlegen oder verschieben, Termin mit Teilnehmern verschieben | fragt |
 
-- **Arbeitskalender aus Exchange:** lesen über `termine_lesen`, eigene Termine ohne Teilnehmer über `termin_mit_nachfrage` mit `arbeitskalender`. Einladungen, Antworten darauf, Termine mit Teilnehmern, Abwesenheit und Absagen macht der Nutzer in Outlook. Ist ein Kalender-Connector verbunden (Microsoft 365 oder Google Kalender), darf er für Details, freie Zeiten und Termine mit Teilnehmern dienen: Entwurf zeigen, Ja abwarten, Einladungen gehen sofort raus. Bei Microsoft 365 vorher `${CLAUDE_PLUGIN_ROOT}/referenzen/m365-kalender.md` lesen.
+- **Arbeitskalender aus Exchange:** lesen über `termine_lesen`, eigene Termine ohne Teilnehmer über `termin_mit_nachfrage` mit `arbeitskalender`. Einladungen, Antworten darauf, Termine mit Teilnehmern, Abwesenheit und Absagen macht der Nutzer im Kalenderprogramm der Arbeit, meist Outlook. Ist ein Kalender-Connector verbunden (Microsoft 365 oder Google Kalender), darf er für Details, freie Zeiten und Termine mit Teilnehmern dienen: Entwurf zeigen, Ja abwarten, Einladungen gehen sofort raus. Bei Microsoft 365 vorher `${CLAUDE_PLUGIN_ROOT}/referenzen/m365-kalender.md` lesen.
 - **Ohne die Werkzeuge** (am Telefon, in der Cloud, Mac nicht erreichbar): Ist ein Kalender-Connector verbunden (Google Kalender, Microsoft 365), legt er eigene Termine ohne Teilnehmer direkt an, ohne Rückfrage wie hier. Den Kalender per Name wählen, den der Nutzer in seinen Anweisungen als privat nennt, sonst den Hauptkalender. Kalender-Werkzeuge des Telefons nur, wenn kein Connector verbunden ist. Den Weg in einem Satz nennen (etwa: über den Google-Kalender-Connector). Teilnehmer und Einladungen auch dort erst nach Ja.
 - Erinnerungen und Aufgaben laufen über den Skill `erinnerungen`.
 
@@ -33,7 +33,7 @@ Zeitpunkte als `2026-10-05 09:30`, ganztägig als `2026-10-12` (das Ende ist der
 
 ## Abläufe
 
-**Was steht an:** `termine_lesen` mit passendem `tage` (N heißt heute plus N Tage, 7 ergibt 8 Kalendertage), nach Tagen gruppiert in wenigen Zeilen. Konflikte und Lücken nennen, wenn gefragt. Meldet die Ausgabe, dass der Arbeitskalender fehlt, das sagen: Apple Kalender synchronisiert das Arbeitskonto gerade nicht. Teilnehmer und Besprechungslinks stehen nur in Outlook.
+**Was steht an:** `termine_lesen` mit passendem `tage` (N heißt heute plus N Tage, 7 ergibt 8 Kalendertage), nach Tagen gruppiert in wenigen Zeilen. Konflikte und Lücken nennen, wenn gefragt. Meldet die Ausgabe, dass der Arbeitskalender fehlt, das sagen: Apple Kalender synchronisiert das Arbeitskonto gerade nicht. Teilnehmer und Besprechungslinks stehen nur im Kalenderprogramm der Arbeit.
 
 **Privater Termin:** Konflikte mit `termine_lesen` prüfen, dann `termin_anlegen`. Fehlt der Titel, einen kurzen passenden wählen, nicht nachfragen. Danach das Ergebnis in einer Zeile: Titel, Tag mit Datum und Uhrzeit, Kalender mit Konto. Standard ist `default_calendar`, gemeinsame Pläne im Kalender für gemeinsame Pläne (Name in den Anweisungen des Nutzers oder unter `allowed_calendars`). Gleicher Termin gemeldet: nicht erneut anlegen, fragen. Uhrzeit wegen Zeitumstellung doppelt oder fehlend: eine andere Zeit vorschlagen.
 

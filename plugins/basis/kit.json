@@ -3,8 +3,8 @@
   "verbote": [],
   "abhaengigkeiten": {
     "plugins": {
-      "pflicht": ["apple"],
-      "empfohlen": ["office", "chat"]
+      "pflicht": [],
+      "empfohlen": ["apple", "office", "chat"]
     },
     "connectoren": ["Microsoft 365 (optional, Outlook und Teams im Tagesstart)", "Gmail (optional, Konten außerhalb von Apple Mail)"],
     "macos": [],

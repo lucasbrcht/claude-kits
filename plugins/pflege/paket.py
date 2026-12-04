@@ -9,7 +9,7 @@ für den Upload.
   python3 paket.py                 Trockenlauf: was sich in settings.json und CLAUDE.md der Instanz ändert
   python3 paket.py --apply         schreibt beides (im Terminal, der Auto-Modus lässt es aus der Session nicht zu)
   python3 paket.py --pruefen       Skills, gleiche Dateien in den Plugins, SICHERHEIT.md, Doku-Tests von apple, chat
-                                   und office, Persönliches in versionierten Dateien
+                                   und office, Cloud-Ordner in den Vorlagen, Persönliches in versionierten Dateien
   python3 paket.py --zips ORDNER   je Plugin <name>-<version>.zip aus dem letzten Commit, ohne tests/, kit.json und
                                    was .gitattributes des Plugins mit export-ignore ausnimmt (eigene Plugins dazu)
   python3 paket.py --instructions  Text für Instructions for Claude: Profil ohne nur-code-Teile nach
@@ -69,6 +69,7 @@ MAIL_BEISPIEL = ("example.org", "example.com", "example.net", "example.invalid",
                  "firma.de", "x.de", "y.de", "c.de", "d.de", "f.de", "github.com", "whatsapp.net", "g.us")
 PLATZHALTER_RE = re.compile(r"\{\{[A-Z][A-Z0-9_]*\}\}")
 PERSOENLICH_ENDUNGEN = (".md", ".json", ".txt", ".py", ".sh", ".html")
+CLOUD_ORTE = ("Mobile Documents", "CloudStorage")  # iCloud Drive und Anbieter unter ~/Library/CloudStorage
 SKILL_KB = 8
 # Liegen gleich in apple, chat und office und als Kopie in Plugins eigener Marketplaces (eigene_plugins der
 # Einrichtung), nur zusammen ändern. --pruefen vergleicht alle Stellen, die diese Instanz
@@ -556,6 +557,39 @@ def namen_aus_dateien(dateien) -> set:
     return namen
 
 
+def vorlage_werte(daten, pfad: str = ""):
+    """(Pfad, Text) für jeden Text in einer config.example.json, ohne Felder mit _ am Anfang (Hinweise)."""
+    if isinstance(daten, dict):
+        for k, v in daten.items():
+            if not str(k).startswith("_"):
+                yield from vorlage_werte(v, f"{pfad}.{k}" if pfad else str(k))
+    elif isinstance(daten, list):
+        for i, v in enumerate(daten):
+            yield from vorlage_werte(v, f"{pfad}[{i}]")
+    elif isinstance(daten, str):
+        yield pfad, daten
+
+
+def cloud_pruefung() -> list:
+    """Standards sind lokal: FEHLER, wenn ein Wert in einer config.example.json der Plugins einen Cloud-Ordner nennt
+    (CLOUD_ORTE). Hinweise und Skills zählen nicht, sie dürfen solche Orte als Herkunft von Originalen nennen."""
+    msgs, n = [], 0
+    for p in plugin_ordner():
+        datei = p / "config.example.json"
+        if not datei.is_file():
+            continue
+        n += 1
+        rel = datei.relative_to(PAKET)
+        try:
+            daten = load_json(datei, str(rel))
+        except KitFehler as e:
+            msgs.append(("FEHLER", str(e)))
+            continue
+        msgs += [("FEHLER", f"{rel}: {pfad} nennt einen Cloud-Ordner, Standards sind lokal")
+                 for pfad, wert in vorlage_werte(daten) if any(o in wert for o in CLOUD_ORTE)]
+    return msgs or [("OK", f"Vorlagen: {n} config.example.json ohne Cloud-Ordner")]
+
+
 def persoenlich_pruefung(cfg: dict = None) -> list:
     """[(Stufe, Meldung)]: Mailadressen, Nummern, Zugangsdaten und die Namen aus der Einrichtung (namen, namen_aus) in
     versionierten Dateien, dazu config.json im Git. Nennt Datei und Zeile, nie den Fund. Erlaubtes unter ignorieren."""
@@ -602,7 +636,7 @@ def persoenlich_pruefung(cfg: dict = None) -> list:
 # ---------- Ablauf ----------
 
 def cmd_pruefen() -> int:
-    msgs = (skill_pruefung() + gleichstand_pruefung() + sicherheit_pruefung() + doku_pruefung()
+    msgs = (skill_pruefung() + gleichstand_pruefung() + sicherheit_pruefung() + doku_pruefung() + cloud_pruefung()
             + persoenlich_pruefung())
     for stufe, text in msgs:
         print(f"{stufe}: {text}")

@@ -168,6 +168,9 @@ TRIAGE_STUNDEN = 48
 TRIAGE_MAX_STUNDEN = 8760
 TRIAGE_MARKIERT = 10
 
+# Anhänge ohne anhang_ordner in der config.json: die Ablage des Plugins office
+ANHANG_STANDARD = ["~/Claude"]
+
 # ---------- Helfer ----------
 
 
@@ -1197,7 +1200,7 @@ def check_attachments(cfg: dict, paths: list[str]) -> list[str]:
     ~/Library und aus dem Ordner mit Firmenunterlagen fern. Eine Firmendatei in einem erlaubten Ordner
     erkennt die Prüfung aber nicht, etwa eine Folie im Office-Ordner. Dort schützen nur die Rückfrage bei --attach und
     die Regel für Claude: Firmenunterlagen nie anhängen."""
-    erlaubt = [Path(os.path.expanduser(d)).resolve() for d in cfg.get("anhang_ordner", [])]
+    erlaubt = [Path(os.path.expanduser(d)).resolve() for d in cfg.get("anhang_ordner", ANHANG_STANDARD)]
     ergebnis = []
     for p in paths:
         datei = Path(os.path.expanduser(p)).resolve()

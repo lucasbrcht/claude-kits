@@ -144,7 +144,7 @@ class Reminders(Basis):
                                             "  - fällig Mi 14.10., 9:30 Uhr"])
 
     def test_mehrere_fristen_geteilte_liste_direkt(self):
-        """V3.1.3 (Lucas 09.11.2026): auch in geteilten Listen ohne Vorschau, ein Aufruf für alle Fristen."""
+        """V3.1.3 (09.11.2026): auch in geteilten Listen ohne Vorschau, ein Aufruf für alle Fristen."""
         out, fehler = self.lauf(reminders.main, "add", "Einkaufsliste", "Milch", "2026-09-30", "2026-10-01", "8:00")
         self.assertIsNone(fehler)
         self.assertEqual(len(self.s.gespeichert), 2)
@@ -215,7 +215,7 @@ class Reminders(Basis):
         self.assertIn("Angelegt in Aufgaben: Brot kaufen", out)
 
     def test_geteilte_liste_legt_direkt_an(self):
-        """V3.1.3 (Lucas 09.11.2026): geteilte Listen ohne Vorschau, --ausfuehren wirkt nicht mehr, stört aber nicht."""
+        """V3.1.3 (09.11.2026): geteilte Listen ohne Vorschau, --ausfuehren wirkt nicht mehr, stört aber nicht."""
         out, fehler = self.lauf(reminders.main, "add", "Einkaufsliste", "Milch", "2026-09-30")
         self.assertIsNone(fehler)
         self.assertEqual(self.s.gespeichert[0][0].calendar(), self.einkauf)
@@ -287,7 +287,7 @@ class Reminders(Basis):
         self.assertEqual(self.s.abfragen, [])
 
     def test_done_hakt_in_eigenen_listen_direkt_ab(self):
-        """Probe 21.10.2026 (Lucas): Abhaken in eigenen Listen ohne Vorschau und ohne Rückfrage, wie add."""
+        """Probe 21.10.2026: Abhaken in eigenen Listen ohne Vorschau und ohne Rückfrage, wie add."""
         r = self.erinnerung("Brot kaufen", tage=1)
         out, fehler = self.lauf(reminders.main, "done", "Brot kaufen")
         self.assertIsNone(fehler)
@@ -299,7 +299,7 @@ class Reminders(Basis):
         self.assertTrue(r2.isCompleted())
 
     def test_done_in_geteilten_listen_direkt(self):
-        """V3.1.3 (Lucas 09.11.2026): Abhaken auch in geteilten Listen ohne Vorschau und ohne Rückfrage."""
+        """V3.1.3 (09.11.2026): Abhaken auch in geteilten Listen ohne Vorschau und ohne Rückfrage."""
         r = self.erinnerung("Milch", liste=self.einkauf, tage=1)
         out, fehler = self.lauf(reminders.main, "done", "Milch")
         self.assertIsNone(fehler)
@@ -447,7 +447,7 @@ class Reminders(Basis):
         self.assertIn("keine offenen Einträge", out)
 
     def test_abgehakt_erscheint_im_verlauf_als_erledigt(self):
-        """Abgleich am Folgetag: was Lucas abhakt, steht danach unter erledigt und nicht mehr offen."""
+        """Abgleich am Folgetag: was der Nutzer abhakt, steht danach unter erledigt und nicht mehr offen."""
         self.erinnerung("Privat: Testaufgabe", tage=-1, angelegt=self.vor(1), notiz="Termin 19.10.")
         out, _fehler = self.lauf(reminders.main, "list", "--verlauf", "Aufgaben")
         self.assertIn("- ÜBERFÄLLIG ", out)
@@ -738,7 +738,7 @@ class Etappe4(Basis):
         self.assertIs(r.calendar(), self.aufgaben)
         self.assertEqual(self.s.gespeichert, [])
         out, fehler = self.lauf(reminders.main, "aendern", "Milch", "--liste", "Aufgaben", "--nach-liste",
-                                "Einkaufsliste", "--frist", "2026-12-05")
+                                "Einkaufsliste", "--frist", (self.heute + dt.timedelta(days=2)).strftime("%Y-%m-%d"))
         self.assertIsNone(fehler)
         self.assertIs(r.calendar(), self.einkauf)
         self.assertIn("- Liste Einkaufsliste statt Aufgaben", out)

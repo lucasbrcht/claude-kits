@@ -31,12 +31,12 @@ Höchstens einmal je Woche, am Ende einer Antwort, nie mitten in einer Aufgabe: 
 
 1. Zeilen unter `## Offen` zeigen, dazu aus `.fehler.jsonl` die Abbrüche seit der letzten Meldung, gezählt je Plugin, Skript und Unterbefehl (etwa `mail.py draft, Code 3, 2 Mal`). Der Nutzer streicht oder ergänzt.
 2. Empfänger: `owner.email` aus `<Paketordner>/.claude-plugin/marketplace.json`. Fehlt sie, den Entwurf ohne Empfänger anlegen und das sagen.
-3. Entwurf mit `mail_entwurf`: `an` die Adresse, `betreff` `[Kits] Rückmeldung JJJJ-MM-TT`, `profil` privat. Inhalt:
+3. Entwurf mit `mail_entwurf`: `an` die Adresse, `betreff` `[Kits] Rückmeldung JJJJ-MM-TT`, ohne `profil` (das Standardprofil). Inhalt:
    - Version: `git -C "<Paketordner>" describe --tags`, sonst die Version aus `.claude-plugin/plugin.json` dieses Plugins
    - Plattform: macOS-Version, soweit bekannt
    - je Rückmeldung eine Zeile: Skill, Fehler oder Wunsch, Beschreibung
    - die gezählten Abbrüche
-   - Gruß wie im Stilprofil privat
+   - Gruß wie im Stilprofil des Standardprofils
 4. Den Entwurf vollständig zeigen. Gesendet wird nur auf "senden", nach dem Ablauf im Skill `mail`.
 5. Danach die gemeldeten Zeilen nach `## Gemeldet` verschieben, Datum davor. Einträge dort, die älter als sechs Monate sind, löschen. `.fehler.jsonl` bleibt, die nächste Meldung zählt ab dem Datum dieser.
 

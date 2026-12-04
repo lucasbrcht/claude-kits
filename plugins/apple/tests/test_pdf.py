@@ -147,8 +147,21 @@ class PdfTest(unittest.TestCase):
         self.assertIn("nicht gefunden", str(self.lauf("--", str(self.erlaubt / "fehlt.html"))[1]))
         self.assertIn("absolut", str(self.lauf("--", "pitch.html")[1]))
 
-    def test_abschnitt_pdf_pflicht(self):
-        self.config(None)
+    def test_ohne_abschnitt_die_ablage(self):
+        heim = self.daten.parent / "heim"
+        (heim / "Claude" / "Thema").mkdir(parents=True)
+        html = heim / "Claude" / "Thema" / "seite.html"
+        html.write_text("<p>x</p>")
+        with mock.patch.dict(os.environ, {"HOME": str(heim)}):
+            for block in (None, {}):
+                self.config(block)
+                aus, fehler = self.lauf("--", str(html))
+                self.assertIsNone(fehler, block)
+                self.assertIn("seite.pdf", aus)
+                self.assertIn("HTML nur unterhalb", str(self.lauf("--", str(self.html))[1]))
+
+    def test_ordner_falsch(self):
+        (self.daten / "config.json").write_text(json.dumps({"pdf": ["x"]}))
         self.assertIn("Abschnitt pdf", str(self.lauf("--", str(self.html))[1]))
         self.config({"ordner": str(self.erlaubt)})
         self.assertIn("pdf.ordner muss eine Liste", str(self.lauf("--", str(self.html))[1]))

@@ -35,8 +35,8 @@ class BuildBody(unittest.TestCase):
     def test_genau_ein_umbruch_vor_der_signatur(self):
         """Mail setzt vor die Signatur selbst einen Umbruch, der Gruß bleibt im Text (Apple Mail hängt nur die Signatur
         an, signature_closing gibt es seit V3.1.2 nicht mehr)."""
-        self.assertEqual(mail.build_body("Hi A,\nText.\n\nBeste Grüße\nLucas\n\n"),
-                         "Hi A,\nText.\n\nBeste Grüße\nLucas\n")
+        self.assertEqual(mail.build_body("Hi A,\nText.\n\nBeste Grüße\nMax\n\n"),
+                         "Hi A,\nText.\n\nBeste Grüße\nMax\n")
         self.assertEqual(mail.build_body("Text"), "Text\n")
 
 
@@ -44,7 +44,7 @@ class Fingerprint(unittest.TestCase):
     def test_wiedererkennung_trotz_leerraum(self):
         fp = mail.fingerprint("Hi Max,\n\ndanke dir. Anna ist auf der Liste.")
         self.assertTrue(mail.matches_fingerprint(
-            "Hi Max,\n\ndanke dir. Anna ist auf der Liste.\nBeste Grüße\nLucas\n> Zitat", fp))
+            "Hi Max,\n\ndanke dir. Anna ist auf der Liste.\nBeste Grüße\nMax\n> Zitat", fp))
 
     def test_umlaute_nfd_und_nfc(self):
         import unicodedata
@@ -383,7 +383,19 @@ class Anhaenge(unittest.TestCase):
                 mail.check_attachments(cfg, [str(erlaubt / "weg.pdf")])
             self.assertIn("nicht gefunden", str(cm.exception.code))
             with self.assertRaises(SystemExit):
-                mail.check_attachments({}, [str(erlaubt / "a.pdf")])  # ohne Liste nichts
+                mail.check_attachments({"anhang_ordner": []}, [str(erlaubt / "a.pdf")])  # leere Liste: nichts
+
+    def test_ohne_eintrag_die_ablage(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp}):
+            ablage, anderswo = Path(tmp, "Claude", "Thema"), Path(tmp, "Downloads")
+            ablage.mkdir(parents=True)
+            anderswo.mkdir()
+            (ablage / "a.pdf").write_text("x")
+            (anderswo / "b.pdf").write_text("x")
+            self.assertEqual(mail.check_attachments({}, [str(ablage / "a.pdf")]), [str((ablage / "a.pdf").resolve())])
+            with self.assertRaises(SystemExit) as cm:
+                mail.check_attachments({}, [str(anderswo / "b.pdf")])
+            self.assertIn("Claude", str(cm.exception.code))
 
 
 # Erfundene Einstellungen: das Privatkonto in accounts mit Absender, das Arbeitskonto nur für Stilprobe und Signatur
@@ -525,7 +537,7 @@ class MitMail(unittest.TestCase):
         self.assertEqual(mail.load_state(), {})
 
     def test_discard_prueft_bei_neuen_mails_300_zeichen(self):
-        """Lucas 21.10.2026: discard ohne Rückfrage. Dafür vergleicht es bei neuen Mails 300 Zeichen des eigenen Textes
+        """21.10.2026: discard ohne Rückfrage. Dafür vergleicht es bei neuen Mails 300 Zeichen des eigenen Textes
         (kennung_text aus draft), nicht nur die 80 für die Wiedererkennung. Eine Änderung nach Zeichen 80 fällt so auf.
         Was hinter dem eigenen Text dazukommt, sieht die Prüfung nicht (Grenze, im Skill genannt)."""
         text = "Hi Nils,\n\n" + "danke für deine Nachricht. " * 5 + "Bis Samstag!"
@@ -908,7 +920,7 @@ class MitMail(unittest.TestCase):
             self.assertIn(f"my addr_list({liste})", script)
 
     def test_send_und_drafts_zeigen_cc_und_bcc(self):
-        """Review 21.10.2026: Vor dem Senden sieht Lucas alle Empfänger, auch Cc und Bcc, in der Vorschau und in drafts."""
+        """Review 21.10.2026: Vor dem Senden sieht der Nutzer alle Empfänger, auch Cc und Bcc, in der Vorschau und in drafts."""
         self.entwurf(cc="anna@example.org", bcc="ben@example.org")
         self.eintrag()
         out = io.StringIO()
@@ -949,7 +961,7 @@ class MitMail(unittest.TestCase):
         self.assertIn("Nicht gesendet: Absender ist Max Muster <max@arbeit.example.com>, erwartet max@example.org",
                       str(cm.exception.code))
         self.assertFalse(any("set ok to send" in s for s, _ in self.aufrufe))
-        fenster = fenster._replace(von="Max Muster <max@example.org>")  # Lucas hat bei Von das Konto gewählt
+        fenster = fenster._replace(von="Max Muster <max@example.org>")  # der Nutzer hat bei Von das Konto gewählt
         self.assertIn("Gesendet: 12 | Wochenende", self.lauf(mail.cmd_send, id=12, yes=True))
 
     def test_send_bleibt_unter_120_s(self):
@@ -1148,15 +1160,15 @@ class TriageGrenze(unittest.TestCase):
 
 class StilProbe(unittest.TestCase):
     def test_marke_im_fliesstext_schneidet_nicht_ab(self):
-        body = ("Hi Tim,\n\ndie Firma GmbH bietet das an.\nWeiterer Text folgt hier.\n\nBeste Grüße\nLucas\n\n"
+        body = ("Hi Tim,\n\ndie Firma GmbH bietet das an.\nWeiterer Text folgt hier.\n\nBeste Grüße\nMax\n\n"
                 "Max Muster\nSenior Consultant\nFirma GmbH & Co. KG\n")
         t = style_sample.cut_quotes_and_signature(body, {"signature": "Firma GmbH"})
         self.assertIn("Weiterer Text folgt hier.", t)
-        self.assertTrue(t.endswith("Beste Grüße\nLucas"))
+        self.assertTrue(t.endswith("Beste Grüße\nMax"))
         self.assertNotIn("Senior Consultant", t)
 
     def test_grussformel_als_marke_bleibt_fuer_die_statistik(self):
-        t = style_sample.cut_quotes_and_signature("Hi,\n\nText hier.\n\nBeste Grüße\nLucas\nFirma", {"signature": "Beste Grüße\nLucas"})
+        t = style_sample.cut_quotes_and_signature("Hi,\n\nText hier.\n\nBeste Grüße\nMax\nFirma", {"signature": "Beste Grüße\nMax"})
         self.assertTrue(t.endswith("Beste Grüße"))
 
     def test_profil_anhang_bleibt_beim_neuen_lauf(self):

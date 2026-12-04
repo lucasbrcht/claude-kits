@@ -14,7 +14,7 @@ Der Alltag läuft in Cowork über die Werkzeuge der Plugins. `paket.py` gehört 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/paket.py"                      # Trockenlauf, ändert nichts
 python3 "${CLAUDE_PLUGIN_ROOT}/paket.py" --apply              # schreibt settings.json und CLAUDE.md
-python3 "${CLAUDE_PLUGIN_ROOT}/paket.py" --pruefen            # Skills, gleiche Dateien, Sicherheit, Doku, Persönliches
+python3 "${CLAUDE_PLUGIN_ROOT}/paket.py" --pruefen            # Skills, gleiche Dateien, Sicherheit, Doku, Vorlagen, Persönliches
 python3 "${CLAUDE_PLUGIN_ROOT}/paket.py" --zips "<Ordner>"    # ZIP je Plugin aus dem letzten Commit
 python3 "${CLAUDE_PLUGIN_ROOT}/paket.py" --instructions       # Text für Instructions for Claude nach einrichtung/
 ```
@@ -24,6 +24,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/paket.py" --instructions       # Text für Instru
 Dazu prüft `--pruefen`:
 - **`SICHERHEIT.md`** im Hauptordner: FEHLER, wenn die Datei fehlt oder ein Werkzeug der Stufe nachfrage aus `apple`, `chat` oder `office` dort nicht in Backticks steht. Neues Werkzeug mit Dialog: eine Zeile mit Gefahr, Gegenmaßnahme und Stelle ergänzen, `Stand` auf heute.
 - **Doku-Tests** `tests/test_doku.py` von `apple`, `chat` und `office` als eigener Lauf: Jedes Werkzeug aus `WERKZEUGE` in `server.py` steht in genau einer Tabelle `| Werkzeug | Zweck | Stufe |` eines Skills im Paket, mit der Stufe aus dem Server (nachfrage heißt dort `fragt`). Fehlt der Test oder schlägt er fehl, ein FEHLER mit dem Grund. Neues Werkzeug: Zeile in der Tabelle des passenden Skills.
+- **Vorlagen** `config.example.json` der Plugins: FEHLER, wenn ein Wert (nicht die Felder mit `_` am Anfang) iCloud Drive (`Mobile Documents`) oder `CloudStorage` nennt. Standards sind lokal.
 
 ## Einstellungen oder CLAUDE.md neu schreiben
 

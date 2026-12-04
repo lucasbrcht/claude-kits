@@ -26,12 +26,10 @@
         "signature": ""
       }
     },
-    "_anhang_hinweis": "Ordner (absolut oder mit ~), aus denen mail_entwurf_anhang Dateien nehmen darf. Eine Firmendatei in einem dieser Ordner erkennt die Prüfung nicht, dort gilt die Regel: Firmenunterlagen nie anhängen. Alles andere lehnt das Skript ab, etwa Kundenunterlagen aus einem Cloud-Ordner oder Dateien unter ~/Library.",
+    "_anhang_hinweis": "Ordner (absolut oder mit ~), aus denen mail_entwurf_anhang Dateien nehmen darf, mit allen Unterordnern. Standard ~/Claude, die Ablage des Plugins office. Eine Firmendatei in einem dieser Ordner erkennt die Prüfung nicht, dort gilt die Regel: Firmenunterlagen nie anhängen. Alles andere lehnt das Skript ab.",
     "anhang_ordner": [
-      "~/Library/Mobile Documents/com~apple~CloudDocs/Downloads",
-      "~/Downloads",
-      "~/Desktop",
-      "~/Documents"
+      "~/Claude",
+      "~/Downloads"
     ],
     "noise": [
       "noreply@",
@@ -86,9 +84,9 @@
     "eigene_mails": ["<eigene Mailadresse>"]
   },
   "pdf": {
-    "_hinweis": "pdf.py für pdf_aus_html. ordner nennt die Ordner (absolut oder mit ~), unter denen HTML-Dateien als PDF gedruckt werden dürfen, mit allen Unterordnern. Standard der Downloads-Ordner von iCloud Drive, ohne iCloud Drive für Downloads ~/Downloads. Das PDF entsteht neben der HTML-Datei, ein eigenes PDF gleichen Namens ersetzt es ohne Rückfrage. pdf.py übersetzt das Swift-Programm html2pdf beim ersten Aufruf einmal nach bin/ im Datenordner (braucht swiftc der Command Line Tools).",
+    "_hinweis": "pdf.py für pdf_aus_html. ordner nennt die Ordner (absolut oder mit ~), unter denen HTML-Dateien als PDF gedruckt werden dürfen, mit allen Unterordnern. Standard ~/Claude, die Ablage des Plugins office. Das PDF entsteht neben der HTML-Datei, ein eigenes PDF gleichen Namens ersetzt es ohne Rückfrage. pdf.py übersetzt das Swift-Programm html2pdf beim ersten Aufruf einmal nach bin/ im Datenordner (braucht swiftc der Command Line Tools).",
     "ordner": [
-      "~/Library/Mobile Documents/com~apple~CloudDocs/Downloads"
+      "~/Claude"
     ]
   }
 }

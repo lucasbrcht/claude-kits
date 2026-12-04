@@ -2,6 +2,18 @@
 
 Je Version, was sich für Nutzer ändert. Behobene Rückmeldungen mit der Nummer des Issues.
 
+## v8.6.0 (04.12.2026)
+
+`apple` 8.2.0, `basis` 8.2.0, `pflege` 7.2.0: lokale Standards wie bei office, basis läuft auch ohne apple.
+
+- **PDF und Anhänge lokal (apple):** `pdf.ordner` und `mail.anhang_ordner` haben als Standard `~/Claude`, die Ablage von office. Fehlt `pdf.ordner`, druckt `pdf_aus_html` aus `~/Claude`, statt abzubrechen. Fehlt `anhang_ordner`, kommen Anhänge aus `~/Claude`. Die Vorlage nennt für Anhänge `~/Claude` und `~/Downloads`. Bestehende Einstellungen laufen unverändert weiter.
+- **Einstellungen (apple):** `einstellungen` nennt keinen Downloads-Ordner mehr. Die Einstellungen von office laufen nur noch über dessen eigene Werkzeuge.
+- **Einrichtung (basis):** `pdf.ordner` folgt der Ablage. Ohne apple läuft die Einrichtung weiter und lässt Mail, Kalender, Kontakte und Stilprofile aus. apple ist empfohlen statt Pflicht.
+- **Feedback (basis):** Der Entwurf entsteht im Standardprofil von Mail.
+- **Datenblätter (apple, basis):** `DATENBLATT.md` je Plugin mit Zweck, Datenflüssen, Speicherorten, Schutz und Grenzen.
+- **Prüfung (pflege):** `paket.py --pruefen` meldet Cloud-Ordner in Werten einer `config.example.json`.
+- **Update:** Claude einmal mit Cmd+Q beenden und neu öffnen.
+
 ## v8.5.0 (04.12.2026)
 
 `office` 8.3.0, `apple` 8.1.2, `basis` 8.1.4: office läuft für sich allein, mit einer lokalen Ablage als Standard.

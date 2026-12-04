@@ -8,7 +8,7 @@ A4 hoch (mit --quer quer), ohne Ränder, mit Hintergründen und den Schriften de
 HTML-Datei, Name wie die Quelle mit .pdf oder --name (nur ein Dateiname, .pdf wird ergänzt). Ausgabe: Pfad und
 Seitenzahl, die Seitenzahl ist die schnelle Prüfung auf Überlauf.
 
-Schutz: Quelle nur unterhalb der Ordner in pdf.ordner der config.json, nur .html oder .htm, keine Hilfsdateien neben
+Schutz: Quelle nur unterhalb der Ordner in pdf.ordner der config.json (ohne Eintrag ~/Claude), nur .html oder .htm, keine Hilfsdateien neben
 dem Original. Ein vorhandenes PDF mit der KENNUNG im Feld Creator stammt von html2pdf und wird ohne Schalter ersetzt
 (rein lokal, der nächste Druck derselben Quelle). Ein fremdes PDF gleichen Namens ersetzt nur --ersetzen, das der
 Server erst nach dem Dialog am Mac übergibt (kit_basis.schalter_vorn: nur direkt hinter dem Skript). Löschen gibt es
@@ -37,6 +37,7 @@ SWIFTC = "/usr/bin/swiftc"
 ENDUNGEN = (".html", ".htm")
 NAME_RE = re.compile(r"[^/\\:\x00-\x1f]{1,120}")
 ZEIT_UEBERSETZEN = 150  # Sekunden für swiftc beim ersten Aufruf
+STANDARD_ORDNER = "~/Claude"  # ohne pdf.ordner, gleich der Ablage des Plugins office
 ZEIT_DRUCK = 90  # Sekunden je Druck, das Swift-Programm bricht selbst nach 60 ab
 FOLGE = "Nichts geschrieben."
 KENNUNG = "Claude Kits html2pdf"  # gleich wie KENNUNG in html2pdf.swift, steht im Feld Creator des PDF
@@ -51,10 +52,13 @@ def aufruf_falsch(text: str):
 
 
 def erlaubte_ordner() -> list:
-    """Ordner aus pdf.ordner der config.json, aufgelöst. Ein Text statt einer Liste bricht ab."""
+    """Ordner aus pdf.ordner der config.json, aufgelöst. Fehlt der Abschnitt pdf oder ordner, gilt STANDARD_ORDNER.
+    Ein Text statt einer Liste oder eine leere Liste bricht ab."""
     cfg = kit_basis.lade_config(CONFIG_PATH, folge=FOLGE)
-    block = kit_basis.abschnitt(cfg, "pdf", f"Mit einstellungen_schreiben den Abschnitt pdf mit ordner anlegen. {FOLGE}")
-    ordner = block.get("ordner", [])
+    block = cfg.get("pdf", {})
+    if not isinstance(block, dict):
+        raise kit_basis.abbruch("config.json: Abschnitt pdf ist kein Objekt.", FOLGE)
+    ordner = block.get("ordner", [STANDARD_ORDNER])
     if (not isinstance(ordner, list) or not ordner
             or not all(isinstance(o, str) and os.path.isabs(os.path.expanduser(o)) for o in ordner)):
         raise kit_basis.abbruch("config.json: pdf.ordner muss eine Liste von Ordnern sein, absolut oder mit ~.", FOLGE)

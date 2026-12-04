@@ -2,7 +2,7 @@
 
 Apple Mail, Kalender, Notizen, Erinnerungen und Kontakte für Cowork und den Code-Tab, ein lokaler MCP-Server (bis 6.3 die Plugins `mail` und `apple`). Mails lesen, durchsuchen, Entwürfe anlegen und auf Ansage senden, Stilprofile aus eigenen gesendeten Mails, der Gesamtblick über alle Kalender und Termine, Notizen und Erinnerungen lesen und schreiben, Kontakte lesen, HTML-Dateien als PDF drucken. Ein verbundener Mail-Connector (Gmail, Microsoft 365) darf suchen und lesen, geschrieben wird in Apple Mail. Die Regeln stehen in den Skills `mail`, `kalender`, `notizen` und `erinnerungen`, für PDF zusätzlich im Skill `dateien` des Plugins `office`. Arbeitskopien von Dokumenten liegen seit 8.0 im Plugin `office`. Nichts verlässt das Gerät über das Plugin: keine Cloud-API, nur AppleScript (Mail, Notizen), EventKit (Kalender, Erinnerungen), icalBuddy, die Adressbuch-Datenbank (Kontakte) und WebKit (PDF).
 
-Neutral und ohne Kontext oder Chat: Das Plugin taugt auch für Kollegen mit Mac, die nur die Apple-Apps wollen.
+Neutral und ohne Kontext oder Chat: Das Plugin taugt auch für Kollegen mit Mac, die nur die Apple-Apps wollen. Was das Plugin liest, schreibt und wohin nichts geht: `DATENBLATT.md`.
 
 Was das Plugin bewusst nicht kann: Mails, Notizen, Erinnerungen oder Termine löschen, Mails verschieben oder als gelesen markieren, Regeln anlegen, Teilnehmer einladen, Serien anlegen, in Exchange-Kalender schreiben (Ausnahme: eigene Termine ohne Teilnehmer über `termin_mit_nachfrage`), Ordner und Listen anlegen, gesperrte Notizen lesen, Kontakte ändern.
 
@@ -26,7 +26,7 @@ Der lokale MCP-Server `server.py` (über `.mcp.json`, Unterbau `mcp_basis.py`) r
 
 `pdf_aus_html` druckt eine HTML-Datei mit WebKit als PDF neben die Quelle: A4 hoch oder mit `quer` quer, ohne Ränder, mit Hintergründen und den Schriften des Mac, optional mit `name` als Dateiname. Rückgabe Pfad und Seitenzahl, die Seitenzahl ist die schnelle Prüfung auf Überlauf. `pdf.py` übersetzt `html2pdf.swift` beim ersten Aufruf einmal nach `bin/` im Datenordner (etwa 40 Sekunden), danach dauert ein Druck wenige Sekunden. WebKit rundet die Seitenhöhe auf ganze CSS-Pixel ab, deshalb druckt das Programm auf 1,5 pt höheres Papier und schneidet jede Seite oben bündig auf A4 zu: Vorlagen mit Seiten von genau 297 mm bekommen so keine leeren Zwischenseiten. Jedes PDF trägt im Feld Creator die Kennung `Claude Kits html2pdf`: Ein PDF mit dieser Kennung ersetzt der nächste Druck ohne Rückfrage, ein fremdes nur mit `ersetzen` und Dialog (der Server fragt erst, wenn `pdf.py` mit Exit-Code 3 ein fremdes PDF meldet).
 
-`einstellungen` und `einstellungen_schreiben` lesen und schreiben den Datenordner von `apple`, `chat`, `office` und `service`: für den Skill `einrichten`, weil Claude in Cowork den Ordner nur über den Server erreicht. Geschrieben werden ganze Abschnitte, für `apple` nur die aus `config.example.json` mit gleichem Typ, dazu `mcp_nur_lesen`, oder ein Stilprofil. Für `apple` und `office` nennt `einstellungen` den Downloads-Ordner als Vorschlag für `pdf.ordner` und `ablage`.
+`einstellungen` und `einstellungen_schreiben` lesen und schreiben den Datenordner von `apple`, `chat` und `service`: für den Skill `einrichten`, weil Claude in Cowork den Ordner nur über den Server erreicht. Geschrieben werden ganze Abschnitte, für `apple` nur die aus `config.example.json` mit gleichem Typ, dazu `mcp_nur_lesen`, oder ein Stilprofil. `office` hat dafür eigene Werkzeuge.
 
 ## Was wohin
 
@@ -61,7 +61,7 @@ Eine Datei mit einem Abschnitt je Bereich, Vorlage `config.example.json`. Falsch
 | `mail.accounts` | Konten, die suchen, lesen und sichten ohne Profil abdecken. Leer oder fehlend bricht ab, statt alle Konten zu durchsuchen. |
 | `mail.default_profile` | Profil für Entwürfe ohne Angabe, meist `privat`. |
 | `mail.profiles.<name>` | `account`, `from_name`, `from_address` je Profil, `signature` als Trennmarke für `style_sample.py`, `signatur_html` und `signatur_footer_html` (kurze und lange Signatur, einzige Stelle mit Telefonnummer). |
-| `mail.anhang_ordner` | Ordner, aus denen Anhänge kommen dürfen. Alles andere lehnt das Skript ab. |
+| `mail.anhang_ordner` | Ordner, aus denen Anhänge kommen dürfen, mit allen Unterordnern. Ohne Eintrag `~/Claude`. Alles andere lehnt das Skript ab. |
 | `mail.noise` | Teilstrings von Absendern, die `mail_neues` ausblendet. |
 | `mail.search`, `mail.triage` | Zeitraum und Trefferzahl ohne Angabe, höchstens so viele nur markierte Mails je Konto. |
 | `kalender.default_calendar` | Kalender ohne Angabe, muss in `allowed_calendars` stehen. |
@@ -73,7 +73,7 @@ Eine Datei mit einem Abschnitt je Bereich, Vorlage `config.example.json`. Falsch
 | `reminders.excluded_lists` | Erinnerungslisten, die nie gelesen oder beschrieben werden. |
 | `reminders.geteilte_listen` | Listen, die andere sehen. `lists` markiert sie mit `(geteilt)`, `add`, `done` und `aendern` schreiben dort direkt wie überall. |
 | `kontakte.eigene_mails` | Eigene Mailadressen, an ihnen erkennt `kontakte.py me` die eigene Karte. |
-| `pdf.ordner` | Ordner, unter denen `pdf_aus_html` HTML-Dateien drucken darf, mit allen Unterordnern. Fehlt der Abschnitt, bricht `pdf.py` ab. |
+| `pdf.ordner` | Ordner, unter denen `pdf_aus_html` HTML-Dateien drucken darf, mit allen Unterordnern. Ohne Eintrag `~/Claude`. |
 
 Der Abschnitt `ablage` steht seit 8.0 in der `config.json` von `office`. Beim ersten Start übernimmt `office` ihn von hier, der alte Abschnitt bleibt liegen und wird nicht mehr gelesen.
 
@@ -89,7 +89,7 @@ python3 mail.py read 12345 12346                                     # bis 10 Ma
 python3 mail.py draft --to a@b.de --subject 'Kurze Frage' --text-file entwurf.txt
 python3 mail.py draft --reply-to 12345 --text-file antwort.txt        # echte Antwort mit Verlauf
 python3 mail.py draft --reply-to 12345 --betreff-erwartet "Angebot" --text-file antwort.txt  # nur, wenn der Betreff passt
-python3 mail.py --attach ~/Downloads/datei.pdf draft --to a@b.de --subject 'Unterlagen' --text-file entwurf.txt
+python3 mail.py --attach ~/Claude/Thema/datei.pdf draft --to a@b.de --subject 'Unterlagen' --text-file entwurf.txt
 python3 mail.py drafts                                               # offene Entwürfe mit id, An, Cc, Bcc, Absender
 python3 mail.py send 7 --yes                                         # sendet
 python3 mail.py signatur --kopieren                                  # Signatur für Apple Mail in die Zwischenablage
