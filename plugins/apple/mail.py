@@ -99,6 +99,12 @@ Gelernte Fallstricke, die hier eingebaut sind:
   Konten keine Mail durch. Ein Profil gilt für search, read und draft nur, wenn sein
   Konto in accounts steht (mail_profil). Dort steht auch das Arbeitskonto: Arbeitsmails
   liest und entwirft das Skript mit --profile arbeit.
+- Mail wählt die Signatur beim Erzeugen des Fensters nach dem Konto, mit dem es
+  startet. Ein per AppleScript gesetzter Absender löst keinen Wechsel aus, auch nicht
+  in den Eigenschaften von make: Ein privater Entwurf trug so die Arbeitssignatur
+  (Befund 09.12.2026). Hat das Profil signatur_name, setzt draft die Signatur selbst
+  (Name wie in Mail, leer heißt ohne), bei neuen Mails und Antworten, nach SIG_WARTEN
+  Sekunden, und liest sie zurück. Ohne signatur_name bleibt die Wahl bei Mail.
 """
 from __future__ import annotations  # Typangaben wie str | None auch mit dem System-Python 3.9
 
@@ -149,10 +155,11 @@ NUR_ZIFFERN = re.compile(r"[0-9]+")
 ISO_ZEIT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}")  # wie iso() in AS_COMMON
 
 # Exit-Codes: 1 nicht gesendet oder Fehler, 2 Aufruf falsch (argparse), 3 Antwort offen, Text nicht eingefügt,
-# 4 neuer Entwurf leer, 5 neuer Entwurf mit anderem Absender als in config.json
+# 4 neuer Entwurf leer, 5 neuer Entwurf mit anderem Absender als in config.json, 6 Signatur nicht wie signatur_name
 EXIT_NOT_INSERTED = 3
 EXIT_EMPTY = 4
 EXIT_ABSENDER = 5
+EXIT_SIGNATUR = 6
 
 # send bleibt sicher unter den 120 s des Bash-Werkzeugs (Prüfung 20.10.2026): Entwurf prüfen und senden je höchstens
 # SEND_SCHRITT Sekunden, die Suche im Postfach Gesendet endet spätestens SEND_GRENZE Sekunden nach dem Start.
@@ -160,7 +167,12 @@ SEND_SCHRITT = 30
 SEND_GRENZE = 100
 
 # Texte je Kontoprofil, die mail.py und style_sample.py lesen
-PROFIL_TEXTE = ("account", "from_name", "from_address", "signature", "signatur_html", "signatur_footer_html")
+PROFIL_TEXTE = ("account", "from_name", "from_address", "signature", "signatur_html", "signatur_footer_html",
+                "signatur_name")
+
+# Sekunden, die draft vor dem Setzen der Signatur wartet: Beim Aufbau des Fensters setzt Mail die Signatur des
+# Startkontos und überschriebe eine früher gesetzte wieder (Befund 09.12.2026).
+SIG_WARTEN = 1
 
 # triage: Standard und Obergrenze der Stunden (ein Jahr wie bei den markierten Mails, sonst rechnet AppleScript mit
 # unsinnigen Zeiträumen), Standard für triage.max_markiert
@@ -1238,6 +1250,74 @@ def adresse(text: str) -> str:
     return email.utils.parseaddr(text or "")[1].casefold()
 
 
+# Signatur im Entwurfsfenster setzen (Befund 09.12.2026): soll ist der Name wie in Mail, leer heißt ohne Signatur,
+# SIG_FREI lässt Mail wählen. Zurück kommen Status (frei, ok, fehlt, fehler) und, durch FSEP getrennt, bei ok der Name,
+# den Mail danach meldet, bei fehlt die vorhandenen Signaturen, bei fehler die Meldung von Mail. Braucht AS_REIN.
+SIG_FREI = "#mail"
+AS_SIGNATUR = '''
+on set_sig(d, soll)
+  if soll is "@FREI@" then return "frei@F@"
+  delay @WARTEN@
+  tell application "Mail"
+    if soll is "" then
+      try
+        set message signature of d to missing value
+      on error e
+        return "fehler@F@" & my no_sep(e)
+      end try
+    else
+      if not (exists signature soll) then
+        set namen to ""
+        repeat with s in (get signatures)
+          if namen is not "" then set namen to namen & ", "
+          set namen to namen & (name of s)
+        end repeat
+        return "fehlt@F@" & my no_sep(namen)
+      end if
+      try
+        set message signature of d to signature soll
+      on error e
+        return "fehler@F@" & my no_sep(e)
+      end try
+    end if
+    set gotSig to ""
+    try
+      set gotSig to name of (message signature of d)
+    end try
+    return "ok@F@" & my no_sep(gotSig)
+  end tell
+end set_sig
+'''.replace("@FREI@", SIG_FREI).replace("@WARTEN@", str(SIG_WARTEN)).replace("@F@", FSEP)
+
+
+def signatur_soll(prof: dict) -> str:
+    """signatur_name des Profils für set_sig: SIG_FREI ohne Eintrag (Mail wählt), leer für ohne Signatur."""
+    wert = prof.get("signatur_name")
+    return SIG_FREI if wert is None else wert.strip()
+
+
+def signatur_ergebnis(soll: str, status: str, wert: str, profil: str) -> tuple[str, bool]:
+    """Zeile zur Signatur für die Ausgabe und ob sie eine Warnung ist. Eine fremde Signatur in einem Entwurf ist ein
+    Fehler, kein Erfolg: Ein privater Entwurf mit der Arbeitssignatur verrät den Arbeitgeber (Befund 09.12.2026)."""
+    wert, name = clean(wert), soll or "ohne"
+    if soll == SIG_FREI:
+        return "", False
+    hilfe = f"Im Fenster unten bei Signatur {'Ohne' if not soll else soll} wählen."
+    if status == "fehlt":
+        return (f"WARNUNG: Die Signatur {soll} aus signatur_name (Profil {profil}) gibt es in Mail nicht, vorhanden: "
+                f"{wert or 'keine'}. Mail hat die Signatur des Fensters behalten. {hilfe} Danach signatur_name in "
+                "config.json anpassen."), True
+    if status == "fehler":
+        return f"WARNUNG: Mail hat die Signatur nicht gesetzt ({wert or 'ohne Meldung'}). {hilfe}", True
+    if status != "ok":
+        return f"WARNUNG: Die Signatur ließ sich nicht setzen. {hilfe}", True
+    if wert == soll:
+        return f"Signatur: {name} (laut Mail)", False
+    if soll and not wert:
+        return f"Signatur {soll} gesetzt, Mail meldet sie nicht zurück. Bitte im Fenster prüfen.", False
+    return f"WARNUNG: Im Entwurf steht die Signatur {wert} statt {name}. {hilfe}", True
+
+
 def cmd_draft(cfg: dict, a: argparse.Namespace) -> None:
     text = read_text(a)
     if a.reply_to:
@@ -1270,12 +1350,14 @@ def cmd_draft(cfg: dict, a: argparse.Namespace) -> None:
     sender = f"{name} <{absender}>" if name else absender
 
     tmp = write_temp(body)
-    # argv: 1 Textdatei, 2 Betreff, 3 Absender, 4 Anzahl To, 5 Anzahl Cc, 6 Anzahl Anhänge, dann die Listen
-    argv = [tmp, subject, sender, str(len(to)), str(len(a.cc or [])), str(len(anhaenge))]
+    soll = signatur_soll(prof)
+    # argv: 1 Textdatei, 2 Betreff, 3 Absender, 4 Anzahl To, 5 Anzahl Cc, 6 Anzahl Anhänge, 7 Signatur, dann die Listen
+    argv = [tmp, subject, sender, str(len(to)), str(len(a.cc or [])), str(len(anhaenge)), soll]
     argv += to + list(a.cc or []) + anhaenge
 
-    # Zurück kommen id, Länge des Inhalts, Absender und die Empfänger (An, Cc, Bcc), wie Mail sie jetzt hat
-    script = AS_REIN + '''
+    # Zurück kommen id, Länge des Inhalts, Absender, die Empfänger (An, Cc, Bcc), wie Mail sie jetzt hat, und das
+    # Ergebnis von set_sig. Die Signatur kommt vor die Anhänge, die Mail ans Ende des Textes setzt.
+    script = AS_REIN + AS_SIGNATUR + '''
 on run argv
   set p to item 1 of argv
   set subj to item 2 of argv
@@ -1283,8 +1365,9 @@ on run argv
   set nTo to (item 4 of argv) as integer
   set nCc to (item 5 of argv) as integer
   set nAt to (item 6 of argv) as integer
+  set soll to item 7 of argv
   set txt to read POSIX file p as «class utf8»
-  set i to 7
+  set i to 8
   tell application "Mail"
     set d to make new outgoing message with properties {subject:subj, content:txt, sender:snd, visible:true}
     repeat nTo times
@@ -1295,6 +1378,7 @@ on run argv
       tell d to make new cc recipient at end of cc recipients with properties {address:(item i of argv)}
       set i to i + 1
     end repeat
+    set sigRes to my set_sig(d, soll)
     repeat nAt times
       tell d to make new attachment with properties {file name:(POSIX file (item i of argv))} at after the last paragraph
       set i to i + 1
@@ -1304,7 +1388,7 @@ on run argv
     try
       set gotSnd to (sender of d) as string
     end try
-    return (id of d as string) & "@F@" & (length of c as string) & "@F@" & my no_sep(gotSnd) & "@F@" & my addr_list(to recipients of d) & "@F@" & my addr_list(cc recipients of d) & "@F@" & my addr_list(bcc recipients of d)
+    return (id of d as string) & "@F@" & (length of c as string) & "@F@" & my no_sep(gotSnd) & "@F@" & my addr_list(to recipients of d) & "@F@" & my addr_list(cc recipients of d) & "@F@" & my addr_list(bcc recipients of d) & "@F@" & sigRes
   end tell
 end run
 '''.replace("@F@", FSEP)
@@ -1312,7 +1396,8 @@ end run
         out = run_as(script, *argv)
     finally:
         os.unlink(tmp)
-    draft_id, got_len, got_sender, an, cc, bcc = (out.split(FSEP) + [""] * 5)[:6]
+    draft_id, got_len, got_sender, an, cc, bcc, sig_status, sig_wert = (out.split(FSEP) + [""] * 7)[:8]
+    sig_zeile, sig_warnung = signatur_ergebnis(soll, sig_status, sig_wert, profile_name)
     state = load_state()
     state[draft_id] = {"art": "neu", "betreff": subject, "erstellt": time.time(), "eingefuegt": True,
                        "kennung": fingerprint(text), "kennung_text": fingerprint(text, TEXT_PRUEFUNG),
@@ -1322,6 +1407,8 @@ end run
     print(f"Entwurf {draft_id} angelegt (Profil: {profile_name}, Absender: {sender}): {empfaenger(an, cc, bcc)} | "
           f"Betreff: {subject}")
     print(f"Inhalt: {got} Zeichen (erwartet ungefähr {len(body)})")
+    if sig_zeile and not sig_warnung:
+        print(sig_zeile)
     if got == 0:
         print("WARNUNG: Der Entwurf ist leer. Verwerfen (discard) und neu anlegen.", file=sys.stderr)
         sys.exit(EXIT_EMPTY)
@@ -1330,6 +1417,9 @@ end run
               f"{absender}. In Mail bei Von das Konto wählen, bis dahin verweigert send. Sonst from_address in "
               "config.json mit der Adresse des Kontos in Mail abgleichen.", file=sys.stderr)
         sys.exit(EXIT_ABSENDER)
+    if sig_warnung:
+        print(sig_zeile, file=sys.stderr)
+        sys.exit(EXIT_SIGNATUR)
     if got < len(body) * 0.8:
         print("WARNUNG: Der Inhalt ist deutlich kürzer als erwartet. Bitte in Mail prüfen.", file=sys.stderr)
         return
@@ -1409,21 +1499,22 @@ def draft_reply(cfg: dict, a: argparse.Namespace, text: str) -> None:
     # Profil und Signatur hängen am Konto der Mail, nicht am Standardprofil.
     # Nur Posteingang: auf eigene gesendete Mails adressiert Mail die Antwort an einen selbst.
     account = message_account(cfg, a.reply_to, "inbox", a.profile)
-    profile_name, _prof = profile_for_account(cfg, account)
+    profile_name, prof = profile_for_account(cfg, account)
     body = text.rstrip()
     accounts = resolve_accounts(cfg, a.profile)
+    soll = signatur_soll(prof)  # Mail wählt die Signatur einer Antwort nach dem Konto, gesetzt wird sie trotzdem
 
     tmp = write_temp(body + "\n")  # der Zeilenumbruch lässt einen leeren Absatz vor der Signatur
     cc = list(a.cc or [])
     # argv: 1 Mail-ID, 2 Textdatei, 3 Allen antworten, 4 Anzahl Cc, 5 Anzahl Konten, 6 Mindestzahl neuer Zeichen,
-    # 7 erwarteter Betreff (leer: keine Prüfung), dann Cc und Konten
+    # 7 erwarteter Betreff (leer: keine Prüfung), 8 Signatur, dann Cc und Konten
     argv = [str(a.reply_to), tmp, "yes" if a.all else "no", str(len(cc)), str(len(accounts)), str(mindest_zeichen(body)),
-            erwartet]
+            erwartet, soll]
     argv += cc + accounts
 
     # Mit erwartetem Betreff prüft das Skript ihn vor reply: Passt er nicht, öffnet sich kein Fenster, zurück kommt
     # #betreff und der Betreff der Mail.
-    script = AS_USE_OBJC + AS_COMMON + AS_CLIPBOARD + AS_INSERT + AS_BETREFF + '''
+    script = AS_USE_OBJC + AS_COMMON + AS_CLIPBOARD + AS_INSERT + AS_BETREFF + AS_SIGNATUR + '''
 on run argv
   set mid to (item 1 of argv) as integer
   set txt to read ((item 2 of argv) as POSIX file) as «class utf8»
@@ -1432,10 +1523,11 @@ on run argv
   set nAcct to (item 5 of argv) as integer
   set mindest to (item 6 of argv) as integer
   set erwartet to item 7 of argv
+  set soll to item 8 of argv
   tell application "Mail"
     with timeout of 60 seconds
       set m to (first message of @MAILBOX@ whose id is mid)
-      if not my in_accounts(m, argv, 8 + nCc, nAcct) then error "Mail gehört nicht zu den erlaubten Konten"
+      if not my in_accounts(m, argv, 9 + nCc, nAcct) then error "Mail gehört nicht zu den erlaubten Konten"
       if erwartet is not "" then
         set ist to ""
         try
@@ -1448,7 +1540,7 @@ on run argv
       else
         set d to reply m with opening window
       end if
-      repeat with i from 8 to (7 + nCc)
+      repeat with i from 9 to (8 + nCc)
         tell d to make new cc recipient at end of cc recipients with properties {address:(item i of argv)}
       end repeat
       set did to id of d
@@ -1456,10 +1548,11 @@ on run argv
       set toList to my addr_list(to recipients of d)
       set ccList to my addr_list(cc recipients of d)
       set bccList to my addr_list(bcc recipients of d)
+      set sigRes to my set_sig(d, soll)
     end timeout
   end tell
   set res to my insert_text(txt, subj, mindest)
-  return (did as string) & "@F@" & my no_sep(subj) & "@F@" & toList & "@F@" & ccList & "@F@" & bccList & "@F@" & res
+  return (did as string) & "@F@" & my no_sep(subj) & "@F@" & toList & "@F@" & ccList & "@F@" & bccList & "@F@" & sigRes & "@F@" & res
 end run
 '''.replace("@MAILBOX@", mailbox_ref("inbox")).replace("@F@", FSEP)
     try:
@@ -1471,7 +1564,8 @@ end run
         sys.exit(f"Abgebrochen, nichts geöffnet: Mail {a.reply_to} hat den Betreff {clean(ist) or '(leer)'}, erwartet "
                  f"war {clean(erwartet)}. Die id mit mail_suchen oder mail_neues neu holen.")
     # Empfänger setzt Mail bei einer Antwort selbst, mit --all auch Cc: Sie gehören in die Ausgabe (Review 21.10.2026)
-    draft_id, subj, an, cc_ist, bcc, res = (out.split(FSEP, 5) + [""] * 5)[:6]
+    draft_id, subj, an, cc_ist, bcc, sig_status, sig_wert, res = (out.split(FSEP, 7) + [""] * 7)[:8]
+    sig_zeile, sig_warnung = signatur_ergebnis(soll, sig_status, sig_wert, profile_name or account)
     kind, _, detail = res.partition(" ")
     inserted = kind == "ok"
     state = load_state()
@@ -1481,6 +1575,8 @@ end run
 
     print(f"Antwort-Entwurf {draft_id} geöffnet (Profil: {profile_name or account}): {empfaenger(an, cc_ist, bcc)} | "
           f"Betreff: {clean(subj)}")
+    if sig_zeile:
+        print(sig_zeile, file=sys.stderr if sig_warnung else sys.stdout)
     if inserted:
         if detail:  # ok ungeprueft
             print("Text eingefügt, die Zeichenzahl im Fenster ließ sich nicht nachzählen. Bitte im Fenster prüfen.")
@@ -1488,6 +1584,8 @@ end run
             print("Text eingefügt und im Fenster nachgezählt. Den Inhalt einer Antwort kann das Skript nicht lesen, "
                   "bitte im Fenster prüfen.")
         remove_text_file(a)
+        if sig_warnung:  # der Text steht, nur die Signatur nicht: im Fenster wählen, nicht neu anlegen
+            sys.exit(EXIT_SIGNATUR)
         return
     reason = INSERT_PROBLEMS.get(kind, "Unbekannter Fehler.")
     print(f"WARNUNG: Text nicht eingefügt. {reason}" + (f" ({detail})" if detail else ""), file=sys.stderr)
@@ -2001,7 +2099,8 @@ def main() -> None:
   mail.py signatur --kopieren
 
 Exit-Codes: 0 ok, 1 nicht gesendet oder Fehler, 2 Aufruf falsch, 3 Antwort offen, aber Text nicht
-eingefügt, 4 neuer Entwurf leer, 5 neuer Entwurf mit anderem Absender als in config.json.
+eingefügt, 4 neuer Entwurf leer, 5 neuer Entwurf mit anderem Absender als in config.json, 6 Signatur nicht wie
+signatur_name im Profil.
 """,
     )
     sub = p.add_subparsers(dest="cmd", required=True)

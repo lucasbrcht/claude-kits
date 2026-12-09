@@ -2,6 +2,13 @@
 
 Je Version, was sich für Nutzer ändert. Behobene Rückmeldungen mit der Nummer des Issues.
 
+## v8.6.1 (09.12.2026)
+
+`apple` 8.2.1, Befund aus dem Alltag: Ein privater Mail-Entwurf trug die Arbeitssignatur. Apple Mail wählt die Signatur beim Erzeugen des Fensters, ein per Skript gesetzter Absender löst keinen Wechsel aus.
+
+- **Signatur je Profil (apple):** Neuer Eintrag `signatur_name` je Mail-Profil: Name der Signatur wie in Apple Mail, leer heißt ohne. `mail_entwurf` setzt sie bei neuen Mails und Antworten selbst, liest sie zurück und nennt sie in der Meldung. Steht eine andere im Fenster, endet das Werkzeug mit Code 6 und sagt, welche der Nutzer im Fenster wählt. Gibt es den Namen in Mail nicht, nennt es die vorhandenen. Ohne `signatur_name` wählt Mail wie bisher.
+- **Update:** Claude einmal mit Cmd+Q beenden und neu öffnen. Im privaten Profil `signatur_name` setzen (`einstellungen_schreiben`), sonst ändert sich nichts.
+
 ## v8.6.0 (04.12.2026)
 
 `apple` 8.2.0, `basis` 8.2.0, `pflege` 7.2.0: lokale Standards wie bei office, basis läuft auch ohne apple.

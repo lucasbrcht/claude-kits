@@ -60,7 +60,7 @@ Eine Datei mit einem Abschnitt je Bereich, Vorlage `config.example.json`. Falsch
 |---|---|
 | `mail.accounts` | Konten, die suchen, lesen und sichten ohne Profil abdecken. Leer oder fehlend bricht ab, statt alle Konten zu durchsuchen. |
 | `mail.default_profile` | Profil für Entwürfe ohne Angabe, meist `privat`. |
-| `mail.profiles.<name>` | `account`, `from_name`, `from_address` je Profil, `signature` als Trennmarke für `style_sample.py`, `signatur_html` und `signatur_footer_html` (kurze und lange Signatur, einzige Stelle mit Telefonnummer). |
+| `mail.profiles.<name>` | `account`, `from_name`, `from_address` je Profil, `signature` als Trennmarke für `style_sample.py`, `signatur_html` und `signatur_footer_html` (kurze und lange Signatur, einzige Stelle mit Telefonnummer), `signatur_name` (Signatur in Apple Mail, die Entwürfe und Antworten des Profils bekommen, Name wie unter Mail > Einstellungen > Signaturen, leer heißt ohne, fehlt der Eintrag, wählt Mail). |
 | `mail.anhang_ordner` | Ordner, aus denen Anhänge kommen dürfen, mit allen Unterordnern. Ohne Eintrag `~/Claude`. Alles andere lehnt das Skript ab. |
 | `mail.noise` | Teilstrings von Absendern, die `mail_neues` ausblendet. |
 | `mail.search`, `mail.triage` | Zeitraum und Trefferzahl ohne Angabe, höchstens so viele nur markierte Mails je Konto. |
@@ -111,7 +111,7 @@ python3 reminders.py list --text 'Reifen'
 python3 kontakte.py search 'Mustermann'
 ```
 
-Jeder Befehl kennt `--help`. Exit-Codes: 0 ok (auch Vorschau), 1 Fehler und nichts geändert, 2 Aufruf falsch oder mehrdeutig, bei `mail.py` dazu 3 Antwort offen, aber Text nicht eingefügt, 4 neuer Entwurf leer, 5 neuer Entwurf mit anderem Absender als in `config.json`. Jeder Abbruch landet ohne Inhalt im Fehlerprotokoll des Pakets (`kit_basis.starten`).
+Jeder Befehl kennt `--help`. Exit-Codes: 0 ok (auch Vorschau), 1 Fehler und nichts geändert, 2 Aufruf falsch oder mehrdeutig, bei `mail.py` dazu 3 Antwort offen, aber Text nicht eingefügt, 4 neuer Entwurf leer, 5 neuer Entwurf mit anderem Absender als in `config.json`, 6 Signatur nicht wie `signatur_name`. Jeder Abbruch landet ohne Inhalt im Fehlerprotokoll des Pakets (`kit_basis.starten`).
 
 ## Schutz
 

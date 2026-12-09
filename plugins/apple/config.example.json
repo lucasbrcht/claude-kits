@@ -23,7 +23,9 @@
         "account": "<Name des privaten Kontos in Apple Mail>",
         "from_name": "<Vorname Nachname>",
         "from_address": "<eigene private Adresse>",
-        "signature": ""
+        "signature": "",
+        "signatur_name": "",
+        "_signatur_name_hinweis": "Signatur in Apple Mail für Entwürfe und Antworten dieses Profils, Name wie unter Mail > Einstellungen > Signaturen. Leer heißt ohne Signatur. Fehlt der Eintrag, behält Mail die Signatur, mit der das Fenster startet, oft die des Standardkontos. Darum im privaten Profil immer setzen, sonst trägt ein privater Entwurf leicht die Arbeitssignatur."
       }
     },
     "_anhang_hinweis": "Ordner (absolut oder mit ~), aus denen mail_entwurf_anhang Dateien nehmen darf, mit allen Unterordnern. Standard ~/Claude, die Ablage des Plugins office. Eine Firmendatei in einem dieser Ordner erkennt die Prüfung nicht, dort gilt die Regel: Firmenunterlagen nie anhängen. Alles andere lehnt das Skript ab.",

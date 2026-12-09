@@ -418,6 +418,7 @@ class MitMail(unittest.TestCase):
         self.gesendet = "true"
         # Antwort von Mail nach draft: id, Länge, Absender, An, Cc, Bcc
         self.neu = ["12", "0", "Max Muster <max@example.org>", "nils@example.org", "", ""]
+        self.signatur = ["frei", ""]  # Ergebnis von set_sig: Status und Name laut Mail
         mail.run_as = self.fake_run_as
         mail.find_sent = lambda subject, fp, ende: "gefunden"
         mail.find_autosaves = lambda subject, fp, since: []
@@ -435,11 +436,12 @@ class MitMail(unittest.TestCase):
         if "delete d" in script:
             return "ok\n" + args[1]
         if "make new outgoing message" in script:
-            return mail.FSEP.join(self.neu)
+            return mail.FSEP.join(self.neu + self.signatur)
         if "get outgoing messages" in script:
             return self.entwuerfe
-        if "reply m with opening window" in script:  # id, Betreff, An, Cc, Bcc, Ergebnis des Einfügens
-            return mail.FSEP.join(["12", "Re: Frage", "nils@example.org", "anna@example.org", "", self.einfuegen])
+        if "reply m with opening window" in script:  # id, Betreff, An, Cc, Bcc, Signatur, Ergebnis des Einfügens
+            return mail.FSEP.join(["12", "Re: Frage", "nils@example.org", "anna@example.org", "", *self.signatur,
+                                   self.einfuegen])
         if "return name of account of mailbox of m" in script:
             return "Privat"
         if "whose date received > cutoff" in script:
@@ -784,8 +786,9 @@ class MitMail(unittest.TestCase):
         for liste in ("to recipients of d", "cc recipients of d", "bcc recipients of d"):
             self.assertIn(f"my addr_list({liste})", script)
         self.assertEqual(args[5], str(mail.mindest_zeichen("Hi Nils,\n\nPasst.")))  # Mindestzahl neuer Zeichen
-        self.assertIn("in_accounts(m, argv, 8 + nCc, nAcct)", script)
+        self.assertIn("in_accounts(m, argv, 9 + nCc, nAcct)", script)
         self.assertEqual(args[6], "")  # ohne --betreff-erwartet keine Prüfung
+        self.assertEqual(args[7], mail.SIG_FREI)  # ohne signatur_name wählt Mail die Signatur
         self.assertTrue(mail.load_state()["12"]["eingefuegt"])
         self.assertIn("ließ sich nicht nachzählen", self.antwort("ok ungeprueft"))
         self.assertTrue(mail.load_state()["12"]["eingefuegt"])
@@ -963,6 +966,76 @@ class MitMail(unittest.TestCase):
         self.assertFalse(any("set ok to send" in s for s, _ in self.aufrufe))
         fenster = fenster._replace(von="Max Muster <max@example.org>")  # der Nutzer hat bei Von das Konto gewählt
         self.assertIn("Gesendet: 12 | Wochenende", self.lauf(mail.cmd_send, id=12, yes=True))
+
+    def mit_signatur(self, soll, signatur: list, antwort=False):
+        """draft (neu oder Antwort) mit Profil privat und signatur_name soll, Mail meldet signatur von set_sig."""
+        self.signatur, self.einfuegen = signatur, "ok"
+        self.neu = ["12", "30", "Max Muster <max@example.org>", "nils@example.org", "", ""]
+        privat = {**KONTEN["profiles"]["privat"], "signatur_name": soll}
+        cfg = {**KONTEN, "profiles": {**KONTEN["profiles"], "privat": privat}}
+        ns = dict(text_file=self.textdatei("Hi Nils,\n\nPasst Samstag?"), reply_to=None, all=False, profile=None,
+                  to=["nils@example.org"], cc=None, subject="Wochenende", attach=None)
+        if antwort:
+            ns.update(reply_to=5, to=None, subject=None)
+        return self.lauf(mail.cmd_draft, cfg=cfg, **ns)
+
+    def test_draft_setzt_die_signatur_des_profils(self):
+        """Befund 09.12.2026: Ein privater Entwurf trug die Arbeitssignatur, weil Mail die Signatur beim Erzeugen des
+        Fensters wählt und der Absender keinen Wechsel auslöst. Mit signatur_name setzt draft sie selbst, vor den
+        Anhängen, und nennt sie in der Ausgabe."""
+        out = self.mit_signatur("Privat", ["ok", "Privat"])
+        self.assertIn("Signatur: Privat (laut Mail)", out)
+        script, args = next((s, a) for s, a in self.aufrufe if "make new outgoing message" in s)
+        self.assertEqual(args[6], "Privat")
+        self.assertIn("set i to 8", script)  # Empfänger und Anhänge beginnen hinter der Signatur
+        self.assertLess(script.index("make new outgoing message"), script.index("my set_sig(d, soll)"))
+        self.assertLess(script.index("my set_sig(d, soll)"), script.index("make new attachment"))
+        self.assertIn(f"delay {mail.SIG_WARTEN}", script)
+        self.assertFalse((Path(self.tmp.name) / "entwurf.txt").exists())
+        self.aufrufe.clear()
+        self.assertIn("Signatur: ohne (laut Mail)", self.mit_signatur("", ["ok", ""]))  # leer heißt ohne Signatur
+        self.assertEqual(next(a for s, a in self.aufrufe if "make new outgoing message" in s)[6], "")
+
+    def test_fremde_signatur_endet_mit_code_6(self):
+        """Steht nach dem Setzen eine andere Signatur im Entwurf, etwa die Arbeitssignatur, ist das kein Erfolg: Code 6,
+        die Meldung nennt beide und was der Nutzer im Fenster wählt. Der Text bleibt für einen neuen Versuch."""
+        for soll, signatur, meldung in (
+                ("", ["ok", "Firma"], "Im Entwurf steht die Signatur Firma statt ohne. Im Fenster unten bei Signatur "
+                                      "Ohne wählen."),
+                ("Privat", ["ok", "Firma"], "Im Entwurf steht die Signatur Firma statt Privat."),
+                ("Privat", ["fehlt", "Firma, Privat alt"], "Die Signatur Privat aus signatur_name (Profil privat) gibt "
+                                                           "es in Mail nicht, vorhanden: Firma, Privat alt."),
+                ("", ["fehler", "Mail meldet -10000"], "Mail hat die Signatur nicht gesetzt (Mail meldet -10000)"),
+                ("Privat", [""], "Die Signatur ließ sich nicht setzen.")):
+            with self.subTest(soll=soll, signatur=signatur):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as cm:
+                    self.mit_signatur(soll, signatur)
+                self.assertEqual(cm.exception.code, mail.EXIT_SIGNATUR)
+                self.assertIn(meldung, err.getvalue())
+                self.assertTrue((Path(self.tmp.name) / "entwurf.txt").exists())
+
+    def test_signatur_ohne_rueckmeldung_ist_kein_fehler(self):
+        """Meldet Mail nach dem Setzen keinen Namen zurück, ist das kein Fehler, aber ungeprüft: Die Ausgabe sagt es."""
+        self.assertIn("Signatur Privat gesetzt, Mail meldet sie nicht zurück. Bitte im Fenster prüfen.",
+                      self.mit_signatur("Privat", ["ok", ""]))
+
+    def test_antwort_setzt_die_signatur(self):
+        """Auch Antworten bekommen die Signatur des Profils zum Konto der Mail, vor dem Einfügen des Textes. Steht eine
+        andere im Fenster, ist der Text trotzdem eingefügt: Code 6, die Textdatei ist weg, kein neuer Versuch nötig."""
+        out = self.mit_signatur("", ["ok", ""], antwort=True)
+        self.assertIn("Signatur: ohne (laut Mail)", out)
+        self.assertIn("Text eingefügt und im Fenster nachgezählt", out)
+        script, args = self.aufrufe[-1]
+        self.assertEqual(args[7], "")
+        self.assertIn("repeat with i from 9 to (8 + nCc)", script)
+        self.assertLess(script.index("my set_sig(d, soll)"), script.index("my insert_text(txt, subj, mindest)"))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as cm:
+            self.mit_signatur("", ["ok", "Firma"], antwort=True)
+        self.assertEqual(cm.exception.code, mail.EXIT_SIGNATUR)
+        self.assertIn("Im Entwurf steht die Signatur Firma statt ohne.", err.getvalue())
+        self.assertTrue(mail.load_state()["12"]["eingefuegt"])
 
     def test_send_bleibt_unter_120_s(self):
         """Prüfung 20.10.2026: send samt Suche im Postfach Gesendet endet vor den 120 s des Bash-Werkzeugs, auch wenn
@@ -1325,7 +1398,7 @@ ENTWURF_PROBE = rec("12", "Wochenende", "a@example.org", "c@example.org", "", AB
 SKRIPTE = (
     ("send", "set ok to send", "true"),
     ("Antwort", "reply m with opening window",
-     mail.FSEP.join(["13", "Re: X", "a@example.org", "c@example.org", "", "ok"])),
+     mail.FSEP.join(["13", "Re: X", "a@example.org", "c@example.org", "", "frei", "", "ok"])),
     ("Konto der Mail", "return name of account of mailbox of m", "Privat"),
     ("draft", "make new outgoing message", mail.FSEP.join(["12", "30", ABSENDER_PROBE, "a@example.org", "", ""])),
     ("discard", "delete d", None),

@@ -39,11 +39,11 @@ Einladungen und Besprechungsanfragen beantwortet der Skill `kalender`, nicht die
 - Mail-Werkzeuge nacheinander, nie zwei gleichzeitig: Jedes steuert Apple Mail, sonst kommt ein Timeout. Neben Werkzeugen anderer Plugins dürfen sie parallel laufen.
 - Mehrere Mails mit einem `mail_lesen` lesen, nicht einzeln. Für die neuesten im Posteingang `mail_suchen` mit `text` "@" und kleinem `tage`.
 - Mail an den Nutzer selbst ("schreib mir", "an mich"): Empfänger ist die eigene Adresse des passenden Kontos (privat oder Arbeit). `mail_entwurf` nennt sie als Absender, `kontakte` in der eigenen Karte. Im Zweifel fragen. Nie die Mailadresse des Claude-Accounts aus dem Kontext, das ist oft eine Relay-Adresse.
-- Den Text ohne Signatur übergeben, den Gruß aber mit: Apple Mail hängt die Signatur des Kontos selbst an.
+- Den Text ohne Signatur übergeben, den Gruß aber mit. Die Signatur setzt das Werkzeug aus `signatur_name` des Profils (leer heißt ohne), fehlt der Eintrag, wählt Apple Mail sie. Die Ausgabe nennt sie, diese Zeile weitergeben.
 - Nach dem Anlegen sagen, wo der Entwurf liegt: offenes Fenster in Apple Mail, Name des Kontos, gesichert im Ordner Entwürfe.
 - Ein angelegter Entwurf ist nicht änderbar. Für eine neue Fassung einen neuen Entwurf anlegen und sagen, dass der Nutzer den alten in Mail verwirft.
 - Anhänge nur aus den Ordnern in `anhang_ordner` der `config.json`. Vertrauliche Unterlagen von Arbeitgeber oder Kunden nie anhängen, die Prüfung erkennt sie nicht.
-- **Bei Code 3, 4 oder 5 oder offener Sendebestätigung erst `references/apple-mail-fehler.md` lesen.** Nie blind wiederholen, nie erneut senden.
+- **Bei Code 3, 4, 5 oder 6 oder offener Sendebestätigung erst `references/apple-mail-fehler.md` lesen.** Nie blind wiederholen, nie erneut senden.
 - Suche über Betreff und Absender im Postfach des Kontos, Zeitraum klein halten. Große Postfächer (Arbeitskonto) dauern länger. Antworten nur auf Mails im Posteingang.
 
 ## Stilprofil auffrischen (selten)
