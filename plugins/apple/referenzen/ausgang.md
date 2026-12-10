@@ -4,7 +4,9 @@ Gilt für den Skill `erinnerungen`, wenn die Werkzeuge des Servers `apple` fehle
 
 ## Ordner
 
-`_ausgang/` liegt direkt im Ordner der Ablage, den die Session eingebunden hat. Mit Bereichen ist es der Ordner des Arbeitsbereichs, etwa `Claude Work/_ausgang/`. Fehlt `_ausgang/`, mit der ersten Datei anlegen. Ist kein Ordner der Ablage eingebunden, die Aufträge im Chat als Liste nennen und sagen, dass der Ordner fehlt.
+`_ausgang/` liegt direkt im Ordner der Ablage, den die Session eingebunden hat. Mit Bereichen ist es der Ordner des Arbeitsbereichs, etwa `Claude Work/_ausgang/`.
+
+Der Weg gilt nur, wenn `_ausgang/erinnerungen.json` schon existiert. Die Datei schreibt jeder Lauf des Kurzbefehls, auch der erste ohne Aufträge, sie zeigt also, dass er eingerichtet ist. Fehlt sie oder ist kein Ordner der Ablage eingebunden, keine Dateien anlegen: Sonst blieben Aufträge liegen, die nie jemand ausführt (etwa wenn der Server nur kurz fehlt oder es den Kurzbefehl nicht gibt). Dann sagen, dass die Werkzeuge für Erinnerungen fehlen, und die Aufgaben im Chat als Liste nennen.
 
 ## Schema
 
@@ -60,4 +62,4 @@ Der Stand ist so alt wie der letzte Lauf. Immer `stand` mit Datum und Uhrzeit ne
 
 ## Kurzbefehl am Mac (einmalig, im Code-Tab)
 
-`${CLAUDE_PLUGIN_ROOT}/kurzbefehl.py` kopiert `ausgang.py` mit seinen Modulen nach `bin/ausgang/` im Datenordner und baut den Kurzbefehl mit dem Pfad zu `_ausgang/` und den Listen für den Stand. Signieren braucht iCloud: Im Code-Tab geht das nur außerhalb der Sandbox, sonst nennt das Skript den Befehl für das Terminal. Der Nutzer importiert die Datei mit Doppelklick, legt in den Details des Kurzbefehls ein Tastenkürzel fest und erlaubt beim ersten Lauf Erinnerungen und Skripte (Kurzbefehle, Einstellungen, Erweitert, Skripte ausführen erlauben). Nach einem Update des Plugins mit geändertem `ausgang.py` neu bauen.
+`${CLAUDE_PLUGIN_ROOT}/kurzbefehl.py` kopiert `ausgang.py` mit seinen Modulen nach `bin/ausgang/` im Datenordner und baut den Kurzbefehl mit dem Pfad zu `_ausgang/` und den Listen für den Stand. Signieren braucht iCloud: Im Code-Tab geht das nur außerhalb der Sandbox, sonst nennt das Skript den Befehl für das Terminal. Der Nutzer importiert die Datei mit Doppelklick, legt in den Details des Kurzbefehls ein Tastenkürzel fest, erlaubt Skripte (Kurzbefehle, Einstellungen, Erweitert, Skripte ausführen erlauben) und startet ihn einmal ohne Aufträge. Dabei fragt macOS nach Erinnerungen, und es entsteht `_ausgang/erinnerungen.json`, ab dann nutzt Claude den Weg. Nach einem Update des Plugins mit geändertem `ausgang.py` neu bauen.
