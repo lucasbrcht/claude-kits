@@ -430,6 +430,7 @@ def cmd_pdf(cfg: dict, bereich: str, thema: str, datei: str, seiten: list, dry_r
                     return 1
             zurueckschreiben(pdf.read_bytes(), stamm + ".pdf", ziel_fd)
             print(f"PDF: {ziel_ordner / (stamm + '.pdf')}")
+            print("\n".join(ablage.links(ziel_ordner / (stamm + ".pdf"), cfg)))
             return bilder(profil_text, pdf, stamm, seiten, lauf, ziel_fd, ziel_ordner, env)
         finally:
             shutil.rmtree(lauf, ignore_errors=True)

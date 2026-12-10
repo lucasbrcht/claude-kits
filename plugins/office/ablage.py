@@ -8,7 +8,7 @@ Aufruf (für den Server):
   ablage.py anlegen [--bereich=B] --thema=T [--vorlage=<Pfad>] -- <Dateiname>
   ablage.py zeigen [--finder] [--bereich=B] [--thema=T] [-- <Datei im Thema oder Pfad>]
   ablage.py herkunft [--bereich=B] --thema=T -- <Datei>
-  ablage.py [--ausfuehren] uebertragen [--bereich=B] --thema=T -- <Datei>
+  ablage.py [--ausfuehren] uebertragen [--bereich=B] --thema=T [--metadaten] -- <Datei>
 
 Ablage: ein Ordner, ablage.ordner in der config.json, ohne Einstellung ~/Claude. Wer mehrere Ordner will, trägt im
 Abschnitt ablage weitere Einträge <name>: <Ordner> ein, das sind Bereiche, die --bereich=<name> wählt. Ort und Namen
@@ -33,11 +33,18 @@ auf: Er dient den Runden von folien_aendern und excel_skript als Vergleich, so e
 Pfade aus Cowork: Die VM bindet Ordner des Mac als /sessions/<id>/mnt/<Ordnername>/... ein. Ein solcher Pfad wird am
 Mac über den Ordnernamen gesucht (Heimordner, iCloud Drive, ~/Library/CloudStorage), nur ein eindeutiger Treffer zählt.
 
+Links: holen, anlegen, zeigen und uebertragen nennen zur Datei die Zeilen Link Datei und Link Ordner (computer:// mit
+dem Pfad am Mac, prozentkodiert), damit Claude sie ungefragt im Chat zeigt. In der VM kommt der Pfad am Mac aus
+vm.mac der config.json (Ordnername der Einbindung -> Ordner am Mac, ohne_server.py einrichten --mac), fehlt er dort,
+sagt eine Zeile Link, was fehlt.
+
 Schutz: Originale nur unter dem Heimordner, aus ~/Library nur iCloud Drive und CloudStorage, keine versteckten Ordner,
 keine Verweise, nur Dokumente (ENDUNGEN). zeigen nur unter den Ablage-Ordnern, öffnen nur Dokumente ohne Skripte und
 Makros (OEFFNEN_ENDUNGEN) und Ordner, alles andere nur im Finder zeigen. uebertragen schreibt nur mit --ausfuehren
 direkt hinter dem Skript, das der Server erst nach dem Dialog am Mac übergibt, und nur, wenn sich das Original seit dem
-Holen nicht geändert hat und Office es nicht offen hat. Löschen gibt es nicht. Exit-Codes: 0 ok, 1 Fehler, 2 Aufruf
+Holen nicht geändert hat und Office es nicht offen hat. Weicht es ab, vergleicht uebertragen die Teile der Datei (je
+Teil eine Prüfsumme aus dem Holen): Sind nur docProps und customXml anders (Eigenschaften, die SharePoint beim
+Speichern neu schreibt), schreibt es erst mit --metadaten, sonst nennt es die geänderten Teile. Löschen gibt es nicht. Exit-Codes: 0 ok, 1 Fehler, 2 Aufruf
 falsch.
 """
 import argparse
@@ -50,8 +57,10 @@ import re
 import stat
 import subprocess
 import sys
+import urllib.parse
 import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 import kit_basis  # Datenordner, config.json, Fehlerprotokoll, gleich in apple, chat und office
 
@@ -312,6 +321,72 @@ def schnell_geaendert(pfad: Path, alt: dict) -> bool:
     return st.st_size != alt.get("groesse") or abs(st.st_mtime - float(alt.get("mtime") or 0)) > 0.001
 
 
+# ---------- Teile einer Office-Datei (Stand-Schutz beim Übertragen) ----------
+# SharePoint und OneDrive schreiben beim Speichern oft nur Eigenschaften neu (docProps, customXml), der Inhalt bleibt.
+# Die Prüfsumme der ganzen Datei schlägt dann an. Je Teil eine Prüfsumme zeigt, ob nur diese Metadaten abweichen.
+META_VORN = ("docProps/", "customXml/")
+TEILE_MAX = 2000  # Teile je Datei
+ENTPACKT_MAX = 1_000_000_000  # Bytes entpackt je Datei, sonst kein Vergleich
+VERZEICHNIS_MAX = 2_000_000  # Bytes je [Content_Types].xml oder .rels, die normalisiert werden
+
+
+def meta_teil(name: str) -> bool:
+    return name.startswith(META_VORN)
+
+
+def meta_ziel(ziel: str) -> bool:
+    """Ziel in [Content_Types].xml oder einer .rels, das auf docProps oder customXml zeigt (auch ../customXml/...)."""
+    teile = [t for t in ziel.replace("\\", "/").split("/") if t not in ("", ".", "..")]
+    return bool(teile) and teile[0] + "/" in META_VORN
+
+
+def verzeichnis_normal(daten: bytes) -> bytes:
+    """[Content_Types].xml und .rels ohne Einträge, die auf Metadaten zeigen, Reihenfolge egal. Nicht lesbar: roh."""
+    if len(daten) > VERZEICHNIS_MAX or b"<!DOCTYPE" in daten or b"<!ENTITY" in daten:
+        return daten
+    try:
+        wurzel = ElementTree.fromstring(daten)
+    except ElementTree.ParseError:
+        return daten
+    eintraege = sorted(e.tag + repr(sorted(e.attrib.items())) for e in wurzel
+                       if not meta_ziel(e.get("PartName") or e.get("Target") or ""))
+    return "\n".join([wurzel.tag, *eintraege]).encode()
+
+
+def teile(pfad: Path):
+    """{Teil: Prüfsumme (16 Zeichen)} ohne die Metadaten, Verzeichnisse normalisiert. None ohne ZIP oder zu groß."""
+    try:
+        with zipfile.ZipFile(pfad) as z:
+            infos = [i for i in z.infolist() if not i.is_dir()]
+            if len(infos) > TEILE_MAX or sum(i.file_size for i in infos) > ENTPACKT_MAX:
+                return None
+            aus = {}
+            for i in infos:
+                if meta_teil(i.filename):
+                    continue
+                if i.filename == "[Content_Types].xml" or i.filename.endswith(".rels"):
+                    summe = hashlib.sha256(verzeichnis_normal(z.read(i)))
+                else:
+                    summe = hashlib.sha256()
+                    with z.open(i) as f:
+                        for stueck in iter(lambda: f.read(1_000_000), b""):
+                            summe.update(stueck)
+                aus[i.filename] = summe.hexdigest()[:16]
+            return aus
+    except (OSError, zipfile.BadZipFile, RuntimeError, ValueError, NotImplementedError):
+        return None
+
+
+def teile_vergleich(alt, pfad: Path):
+    """Geänderte Teile ohne Metadaten, sortiert. [] heißt: nur Metadaten anders. None: kein Vergleich möglich."""
+    if not isinstance(alt, dict) or not alt:
+        return None
+    neu = teile(pfad)
+    if neu is None:
+        return None
+    return sorted(n for n in set(alt) | set(neu) if alt.get(n) != neu.get(n))
+
+
 # ---------- Prüfungen ----------
 def quelle_pruefen(pfad: Path, cfg: dict, aus_ablage: bool = False) -> Path:
     """Original (oder mit aus_ablage eine Vorlage, die auch in der Ablage liegen darf) als aufgelöster Pfad."""
@@ -400,6 +475,55 @@ def cowork_pfad(kopie: Path, cfg: dict) -> str:
     return kopie.name
 
 
+# ---------- Links für den Chat ----------
+LINK_VORN = "computer://"
+VM_ORT_RE = re.compile(r"/sessions/[^/]+/mnt/([^/]+)(/.*)?")
+
+
+def vm_mac_orte(cfg: dict) -> dict:
+    """{Ordnername der Einbindung: Ordner am Mac} aus vm.mac der config.json, nur absolute Pfade außerhalb der VM."""
+    block = cfg.get("vm", {})
+    orte = block.get("mac", {}) if isinstance(block, dict) else {}
+    if not isinstance(orte, dict):
+        return {}
+    return {n: w.rstrip("/") for n, w in orte.items()
+            if isinstance(n, str) and isinstance(w, str) and w.startswith("/") and not VM_VORN_RE.match(w)}
+
+
+def mac_ort(pfad: Path, cfg: dict) -> str:
+    """Pfad am Mac zu einem Pfad, den das Skript sieht. Am Mac derselbe, in der VM über vm.mac, sonst leer."""
+    if not VM:
+        return str(pfad)
+    treffer = VM_ORT_RE.fullmatch(str(pfad))
+    if not treffer or treffer.group(1) in NUR_COWORK:
+        return ""
+    ordner = vm_mac_orte(cfg).get(treffer.group(1))
+    return ordner + (treffer.group(2) or "") if ordner else ""
+
+
+def link(mac: str, ordner: bool = False) -> str:
+    """computer:// mit dem Pfad am Mac: Leerzeichen %20, & %26, Gedankenstrich und Umlaute als UTF-8, ~ bleibt."""
+    text = urllib.parse.quote(mac, safe="/~")
+    return LINK_VORN + text + ("/" if ordner and not text.endswith("/") else "")
+
+
+def links(pfad: Path, cfg: dict) -> list:
+    """Zeilen Link Datei und Link Ordner für eine Datei, bei einem Ordner nur Link Ordner."""
+    mac = mac_ort(pfad, cfg)
+    if not mac:
+        treffer = VM_ORT_RE.fullmatch(str(pfad))
+        name = treffer.group(1) if treffer else str(pfad)
+        return [f"Link: fehlt, den Ordner {name} am Mac kennt die Einrichtung nicht (ohne_server.py einrichten --mac "
+                f"<Ordner am Mac>). Den Pfad nennen."]
+    if pfad.is_dir():
+        return [f"Link Ordner: {link(mac, ordner=True)}"]
+    return [f"Link Datei: {link(mac)}", f"Link Ordner: {link(os.path.dirname(mac), ordner=True)}"]
+
+
+def links_zeigen(pfad: Path, cfg: dict) -> None:
+    print("\n".join(links(pfad, cfg)))
+
+
 def sicherungen_aufraeumen(wurzel: Path, tage: int, behalten: Path) -> None:
     """Sicherungen anderer Originale im Datenordner, die älter als tage sind, fallen weg (eigene Dateien des Plugins,
     nie in der Ablage). 0 behält alle."""
@@ -458,6 +582,7 @@ def cmd_holen(cfg: dict, bereich: str, thema: str, angabe: str, neu: bool) -> No
         if not neu:
             print(f"Arbeitskopie gibt es schon, darin weiterarbeiten: {kopie}")
             print(f"In Cowork: {cowork_pfad(kopie, cfg)}")
+            links_zeigen(kopie, cfg)
             print(f"Original: {quelle}")
             if schnell_geaendert(quelle, eintrag.get("stand") or {}):
                 print("Achtung: Das Original hat sich seit dem Holen geändert. Übertragen bricht dann ab, mit neu "
@@ -477,11 +602,13 @@ def cmd_holen(cfg: dict, bereich: str, thema: str, angabe: str, neu: bool) -> No
                 pass
         raise kit_basis.abbruch(f"Kopieren fehlgeschlagen: {e.strerror or e}.", FOLGE) from None
     kopien[str(kopie)] = {"original": str(quelle), "bereich": bereich, "thema": ordner.name, "geholt": jetzt(),
-                          "stand": {"mtime": vorher.st_mtime, "groesse": vorher.st_size, "sha256": summe},
+                          "stand": {"mtime": vorher.st_mtime, "groesse": vorher.st_size, "sha256": summe,
+                                    "teile": teile(kopie)},
                           "kopie_sha256": summe, "uebertragen": None}
     herkunft_speichern(kopien)
     print(f"Arbeitskopie: {kopie}")
     print(f"In Cowork: {cowork_pfad(kopie, cfg)}")
+    links_zeigen(kopie, cfg)
     print(f"Original: {quelle}")
     print(f"Stand des Originals: {zeit_text(vorher.st_mtime)}" + (", frisch geholt" if vorhanden else ""))
 
@@ -574,6 +701,7 @@ def cmd_anlegen(cfg: dict, bereich: str, thema: str, datei: str, vorlage: str) -
     ausgang_aufraeumen(kopien)
     print(f"Neue Datei: {kopie}")
     print(f"In Cowork: {cowork_pfad(kopie, cfg)}")
+    links_zeigen(kopie, cfg)
     print(f"Vorlage: {quelle}" if quelle else "Aufgenommen, wie sie im Thema liegt")
     print("Kein Original, nicht übertragbar. Weitere Runden darin mit folien_aendern oder excel_skript, nie neu bauen.")
 
@@ -662,7 +790,37 @@ def in_place_schreiben(ziel: Path, quelle: Path) -> None:
         os.close(fd)
 
 
-def cmd_uebertragen(cfg: dict, bereich: str, thema: str, datei: str, ausfuehren: bool) -> None:
+def original_pruefen(original: Path, kopie: Path, alt: dict, metadaten: bool):
+    """Erwartete Prüfsumme des Originals vor dem Schreiben, oder None: nichts zu tun. Hat sich das Original seit dem
+    Holen geändert, bricht es ab. Ausnahme: Nur die Metadaten sind anders (Teile ohne docProps und customXml gleich),
+    dann mit metadaten erst nach Ja des Nutzers."""
+    erwartet = alt.get("sha256")
+    jetzt_summe = pruefsumme(original)
+    if jetzt_summe == erwartet:
+        return erwartet
+    geaendert = teile_vergleich(alt.get("teile"), original)
+    zuletzt = zeit_text(original.stat().st_mtime)
+    if geaendert == []:
+        if pruefsumme(kopie) == erwartet:
+            print(f"Arbeitskopie unverändert, am Original nur Metadaten neu, nichts zu übertragen: {original}")
+            return None
+        if not metadaten:
+            raise kit_basis.abbruch(f"Am Original haben sich seit dem Holen nur Metadaten geändert (zuletzt {zuletzt}, "
+                                    f"docProps und customXml, etwa Eigenschaften aus SharePoint), der Inhalt ist "
+                                    f"gleich. Übertragen ersetzt diese Metadaten durch die der Arbeitskopie. Den Nutzer "
+                                    f"fragen, erst nach seinem Ja mit metadaten übertragen.", FOLGE)
+        return jetzt_summe
+    liste = ""
+    if geaendert:
+        liste = f" Geändert: {', '.join(geaendert[:12])}" + (f" und {len(geaendert) - 12} weitere"
+                                                               if len(geaendert) > 12 else "") + "."
+    raise kit_basis.abbruch(f"Das Original hat sich seit dem Holen geändert (zuletzt {zuletzt}), etwa durch andere in "
+                            f"SharePoint.{liste} Den Nutzer fragen: neu holen und Änderungen nachziehen, oder er "
+                            f"überträgt selbst.", FOLGE)
+
+
+def cmd_uebertragen(cfg: dict, bereich: str, thema: str, datei: str, ausfuehren: bool,
+                    metadaten: bool = False) -> None:
     kopie = kopie_pruefen(cfg, bereich, thema, datei)
     kopien = herkunft_laden()
     e = kopien.get(str(kopie))
@@ -678,16 +836,17 @@ def cmd_uebertragen(cfg: dict, bereich: str, thema: str, datei: str, ausfuehren:
     if office_offen(original):
         raise kit_basis.abbruch(f"{original.name} ist in Office geöffnet. Erst dort schließen.", FOLGE)
     alt = e.get("stand") or {}
-    if pruefsumme(original) != alt.get("sha256"):
-        raise kit_basis.abbruch(f"Das Original hat sich seit dem Holen geändert (zuletzt "
-                                f"{zeit_text(original.stat().st_mtime)}), etwa durch andere in SharePoint. Den Nutzer "
-                                f"fragen: neu holen und Änderungen nachziehen, oder er überträgt selbst.", FOLGE)
+    erwartet = original_pruefen(original, kopie, alt, metadaten)
+    if erwartet is None:
+        return
+    nur_metadaten = erwartet != alt.get("sha256")
+    hinweis = " Die Metadaten des Originals (docProps, customXml) ersetzt die Arbeitskopie." if nur_metadaten else ""
     neu = pruefsumme(kopie)
-    if neu == alt.get("sha256"):
+    if neu == erwartet:
         print(f"Arbeitskopie und Original sind gleich, nichts zu übertragen: {original}")
         return
     if not ausfuehren:
-        print(f"Vorschau, nichts geändert: {kopie.name} ersetzt den Inhalt von {original}.")
+        print(f"Vorschau, nichts geändert: {kopie.name} ersetzt den Inhalt von {original}.{hinweis}")
         return
     sicherung = DATEN_DIR / SICHERUNG_ORDNER / hashlib.sha256(str(original).encode()).hexdigest()[:16]
     if sicherung.is_symlink() or (DATEN_DIR / SICHERUNG_ORDNER).is_symlink():
@@ -698,7 +857,7 @@ def cmd_uebertragen(cfg: dict, bereich: str, thema: str, datei: str, ausfuehren:
     for weg in sicherung.iterdir():  # nur der letzte Stand je Original
         if weg != alt_datei and weg.is_file() and not weg.is_symlink():
             weg.unlink()
-    if pruefsumme_kopieren(original, alt_datei) != alt.get("sha256"):
+    if pruefsumme_kopieren(original, alt_datei) != erwartet:
         raise kit_basis.abbruch("Das Original hat sich gerade geändert.", FOLGE)
     try:
         in_place_schreiben(original, kopie)
@@ -713,11 +872,12 @@ def cmd_uebertragen(cfg: dict, bereich: str, thema: str, datei: str, ausfuehren:
         raise kit_basis.abbruch(f"Nach dem Übertragen weicht das Original von der Arbeitskopie ab. Alter Stand in "
                                 f"{alt_datei}.")
     st = original.stat()
-    e.update({"stand": {"mtime": st.st_mtime, "groesse": st.st_size, "sha256": neu}, "kopie_sha256": neu,
-              "uebertragen": jetzt()})
+    e.update({"stand": {"mtime": st.st_mtime, "groesse": st.st_size, "sha256": neu, "teile": teile(kopie)},
+              "kopie_sha256": neu, "uebertragen": jetzt()})
     herkunft_speichern(kopien)
     print(f"Übertragen: {original}")
-    print(f"Gleiche Datei am selben Ort, Links bleiben. Alter Stand gesichert: {alt_datei}")
+    links_zeigen(original, cfg)
+    print(f"Gleiche Datei am selben Ort, Links bleiben. Alter Stand gesichert: {alt_datei}{hinweis}")
 
 
 def pruefsumme_kopieren(quelle: Path, ziel: Path) -> str:
@@ -745,8 +905,9 @@ def cmd_zeigen(cfg: dict, bereich: str, thema: str, angabe: str, finder: bool) -
         raise kit_basis.abbruch(f"Nicht gefunden: {pfad}.", FOLGE) from None
     if not in_ablage(echt, cfg):
         raise kit_basis.abbruch(f"Zeigen nur in der Ablage, nicht {echt.parent}.", FOLGE)
-    if VM:  # die VM kann am Mac nichts öffnen: Pfad nennen, der Nutzer öffnet selbst
-        print(f"In der VM nicht zu öffnen, am Mac selbst öffnen: {echt}")
+    if VM:  # die VM kann am Mac nichts öffnen: Pfad und Links nennen, der Nutzer öffnet über den Link
+        print(f"In der VM nicht zu öffnen, Links im Chat zeigen: {echt}")
+        links_zeigen(echt, cfg)
         return
     dokument = echt.is_dir() or (echt.is_file() and echt.suffix.lower() in OEFFNEN_ENDUNGEN)
     im_finder = finder or not dokument
@@ -758,6 +919,7 @@ def cmd_zeigen(cfg: dict, bereich: str, thema: str, angabe: str, finder: bool) -
     if lauf.returncode != 0:
         raise kit_basis.abbruch(f"Öffnen nicht möglich: {' '.join(lauf.stderr.split())[:200]}.", FOLGE)
     print(f"{'Im Finder gezeigt' if im_finder else 'Geöffnet'}: {echt}")
+    links_zeigen(echt, cfg)
 
 
 def main(argv=None):
@@ -773,6 +935,7 @@ def main(argv=None):
     p.add_argument("--vorlage", default="")
     p.add_argument("--neu", action="store_true")
     p.add_argument("--finder", action="store_true")
+    p.add_argument("--metadaten", action="store_true")
     p.add_argument("angabe", nargs="?", default="")
     # Python 3.9 nimmt -- vor dem zweiten Positionsargument nicht an: den Teil dahinter selbst abtrennen
     nach = rest[rest.index("--") + 1:] if "--" in rest else None
@@ -798,13 +961,15 @@ def main(argv=None):
         aufruf_falsch(f"thema und {'das Original' if a.befehl == 'holen' else 'datei'} angeben. {FOLGE}")
     if a.vorlage and a.befehl != "anlegen":
         aufruf_falsch(f"--vorlage gilt nur für anlegen. {FOLGE}")
+    if a.metadaten and a.befehl != "uebertragen":
+        aufruf_falsch(f"--metadaten gilt nur für uebertragen. {FOLGE}")
     if a.befehl == "holen":
         return cmd_holen(cfg, a.bereich, a.thema, a.angabe, a.neu)
     if a.befehl == "anlegen":
         return cmd_anlegen(cfg, a.bereich, a.thema, a.angabe, a.vorlage)
     if a.befehl == "herkunft":
         return cmd_herkunft(cfg, a.bereich, a.thema, a.angabe)
-    return cmd_uebertragen(cfg, a.bereich, a.thema, a.angabe, "--ausfuehren" in vorn)
+    return cmd_uebertragen(cfg, a.bereich, a.thema, a.angabe, "--ausfuehren" in vorn, a.metadaten)
 
 
 if __name__ == "__main__":

@@ -114,6 +114,36 @@ class Freigabe(unittest.TestCase):
         self.assertIn("ablage", aus)
 
 
+class Einrichten(unittest.TestCase):
+    def test_mac_ordner_fuer_links(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ablage = Path(tmp).resolve() / "Claude Work"
+            ablage.mkdir()
+            code, aus, fehler = lauf(["einrichten", "--ablage", str(ablage), "--mac", "/Users/ich/Downloads/",
+                                      "--mac", "/Users/ich/Library/CloudStorage/OneDrive-Firma"])
+            self.assertEqual(code, 0, fehler)
+            self.assertIn("Am Mac: Downloads -> /Users/ich/Downloads", aus)
+            cfg = json.loads((ablage / ".office-daten" / "config.json").read_text(encoding="utf-8"))
+            self.assertEqual(cfg["vm"]["mac"], {"Downloads": "/Users/ich/Downloads",
+                                                "OneDrive-Firma": "/Users/ich/Library/CloudStorage/OneDrive-Firma"})
+            self.assertEqual(ohne_server.mac_orte(ablage / ".office-daten")["Downloads"], "/Users/ich/Downloads")
+            lauf(["einrichten", "--ablage", str(ablage), "--mac", "/Users/ich/Dokumente"])  # ergänzt, ersetzt nicht
+            cfg = json.loads((ablage / ".office-daten" / "config.json").read_text(encoding="utf-8"))
+            self.assertEqual(sorted(cfg["vm"]["mac"]), ["Dokumente", "Downloads", "OneDrive-Firma"])
+            for falsch in ("relativ/Downloads", "/sessions/a/mnt/Downloads", "/Users/ich/../x"):
+                with self.subTest(falsch=falsch):
+                    code, _, _ = lauf(["einrichten", "--ablage", str(ablage), "--mac", falsch])
+                    self.assertNotEqual(code, 0)
+
+    def test_mac_ordner_in_der_vm_nur_eingebundene(self):
+        with mock.patch.object(ohne_server, "VM", True), \
+                mock.patch.object(ohne_server, "einhaengungen", return_value=["/sessions/a/mnt/Downloads"]):
+            self.assertEqual(ohne_server.mac_eintraege(["/Users/ich/Downloads"]), {"Downloads": "/Users/ich/Downloads"})
+            with self.assertRaises(SystemExit) as fehler:
+                ohne_server.mac_eintraege(["/Users/ich/Andere"])
+            self.assertIn("Eingebunden: Downloads", str(fehler.exception))
+
+
 class Sandbox(unittest.TestCase):
     def test_office_am_mac_mit_sandbox(self):
         import office

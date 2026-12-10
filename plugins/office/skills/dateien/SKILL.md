@@ -20,7 +20,7 @@ Dokumente (PowerPoint, Word, Excel, PDF und andere) bearbeitest du nie am Origin
 Die Ablage ist der Ort für alles zu einer Aufgabe, nicht nur für Arbeitskopien: ein Ordner, darin `<Thema>/`. Ohne Einstellung liegt sie in `~/Claude`. Der Nutzer kann den Ordner ändern und weitere Bereiche mit eigenem Namen und Ordner anlegen (Ablauf in `${CLAUDE_SKILL_DIR}/references/einrichten.md`). `arbeitskopie` mit `liste` nennt Ordner und Bereiche. Hat die Ablage Bereiche, bei jedem Aufruf `bereich` angeben und den passenden nach dessen Namen wählen, im Zweifel fragen. Ohne Bereiche `bereich` weglassen. Nie selbst einen anderen Ort nehmen.
 
 - **Ein Ordner je Thema**, flach, kurzer Name ohne Datum (`Pitch Q4`, `Umzug`). Gibt es das Thema schon (`liste`), denselben Ordner wiederverwenden, auch in einem neuen Chat.
-- **Hinein ohne Rückfrage:** Ergebnisse, Arbeitskopien, Quellen und was ein späterer Durchlauf zum Weiterbauen braucht. Danach den Pfad nennen. Ein Ergebnis wird überschrieben, nie eine zweite Fassung.
+- **Hinein ohne Rückfrage:** Ergebnisse, Arbeitskopien, Quellen und was ein späterer Durchlauf zum Weiterbauen braucht. Danach ungefragt die Links (`Link Datei`, `Link Ordner` aus dem Werkzeug, sonst nach `references/ablage.md`) und den Pfad nennen. Ein Ergebnis wird überschrieben, nie eine zweite Fassung.
 - **Nicht hinein:** Hilfsdateien eines Durchlaufs (in den temporären Ordner der Session), Sicherungen, `.claude`-Ordner.
 - Vor dem ersten Ablegen `${CLAUDE_SKILL_DIR}/references/ablage.md` lesen (Quellen des Nutzers, ohne Ordner am Telefon).
 
@@ -36,17 +36,17 @@ Die Ablage ist der Ort für alles zu einer Aufgabe, nicht nur für Arbeitskopien
 ## Ablauf
 
 1. **Thema finden:** `arbeitskopie` mit `aktion` liste. Passt ein Thema, dieses nehmen, sonst einen neuen kurzen Namen.
-2. **Holen:** `arbeitskopie` mit `aktion` holen, `thema` und `pfad` des Originals (dazu `bereich`, wenn es Bereiche gibt). Den Pfad so angeben, wie du ihn siehst: am Mac oder in Cowork (`/sessions/.../mnt/<Ordner>/...`), das Werkzeug findet die Datei am Mac. Gibt es die Arbeitskopie schon, meldet es das: darin weiterarbeiten.
+2. **Holen:** `arbeitskopie` mit `aktion` holen, `thema` und `pfad` des Originals (dazu `bereich`, wenn es Bereiche gibt). Den Pfad so angeben, wie du ihn siehst: am Mac oder in Cowork (`/sessions/.../mnt/<Ordner>/...`), das Werkzeug findet die Datei am Mac. Gibt es sie schon: darin weiterarbeiten.
 3. **Bearbeiten:** in der Arbeitskopie, die das Werkzeug nennt. In Cowork liegt sie unter dem eingebundenen Ordner (Zeile `In Cowork`, etwa `Claude/Pitch Q4/Pitch.pptx`). Ist der Ordner nicht eingebunden, den Nutzer bitten, den Ordner der Ablage oder den darüber hinzuzufügen. Nie stattdessen in einen anderen Ordner oder einen Ausgabeordner von Cowork speichern.
 4. **Sprache prüfen, Pflicht vor jeder Übergabe einer .pptx:** `sprache` mit `thema` und `datei` (oder `pfad`). Es setzt alle Textstellen (Folien, Layouts, Master, Vorgaben) auf die Sprache der Präsentation, mit `sprache` en-US auf eine andere, mit `pruefen` nur zeigen. Für .docx genauso, wenn Sprache dort eine Rolle spielt.
-5. **Übergeben:** sagen, welche Bereiche der Datei sich geändert haben (Blätter und Zellen, Folien und Formen, Abschnitte) und wo die Datei liegt. Auf Wunsch `arbeitskopie` mit `aktion` zeigen (mit `finder` im Finder statt öffnen).
-6. **Übertragen:** erst auf "übertragen" `arbeitskopie_uebertragen` mit `thema` und `datei`. Danach sagen, dass das Original ersetzt ist und Links bleiben. Weitere Runden gehen in derselben Arbeitskopie weiter.
+5. **Übergeben:** sagen, welche Bereiche der Datei sich geändert haben (Blätter und Zellen, Folien und Formen, Abschnitte), dazu immer die Links und den Pfad. Auf Wunsch `arbeitskopie` mit `aktion` zeigen (mit `finder` im Finder statt öffnen).
+6. **Übertragen:** erst auf "übertragen" `arbeitskopie_uebertragen` mit `thema` und `datei`. Danach sagen, dass das Original ersetzt ist und Links bleiben, mit Links zum Original. Weitere Runden gehen in derselben Arbeitskopie weiter.
 
-**Neue Ergebnisse ohne Office-Runden** (PDF, Liste, Bild) schreibst du direkt ins Thema und nennst den Pfad. **Neue Decks und Mappen**, die weitere Runden bekommen: immer über `arbeitskopie` mit `aktion` anlegen, `thema`, `datei` (der neue Name).
+**Neue Ergebnisse ohne Office-Runden** (PDF, Liste, Bild) schreibst du direkt ins Thema und nennst die Links und den Pfad. **Neue Decks und Mappen**, die weitere Runden bekommen: immer über `arbeitskopie` mit `aktion` anlegen, `thema`, `datei` (der neue Name).
 - Aus einer Vorlage (Mastervorlage, Vorbilddeck, .potx wird .pptx): `pfad` die Vorlage, das Werkzeug kopiert sie unter dem neuen Namen ins Thema.
 - Schon gebaut (pptx-, xlsx- oder docx-Skill im Themen-Ordner): ohne `pfad`, gleich nach dem Bauen.
 
-`anlegen` setzt die Sprache und prüft ein Deck. Ab dann laufen alle Runden darin wie bei einer geholten Arbeitskopie. Übertragen gibt es nicht, wohin die Datei soll, entscheidet der Nutzer. Nie eine zweite Datei daneben (`-1`, `_v2`): ist sie in Office offen, den Nutzer bitten, sie zu schließen.
+`anlegen` setzt die Sprache und prüft ein Deck, danach Runden wie bei einer geholten Arbeitskopie. Übertragen gibt es nicht, den Ort wählt der Nutzer. Nie eine zweite Datei daneben (`-1`, `_v2`): ist sie in Office offen, den Nutzer bitten, sie zu schließen.
 
 ## Wenn Übertragen abbricht
 
@@ -58,10 +58,10 @@ Auf Wunsch, wenn die Ablage voll wirkt oder `liste` alte Themen meldet: erst `${
 
 ## PDF aus HTML
 
-`pdf_aus_html` gibt es nur mit dem Plugin `apple`. Vor dem ersten Druck `${CLAUDE_SKILL_DIR}/references/pdf-aus-html.md` lesen.
+Nur mit dem Plugin `apple`. Vor dem ersten Druck `${CLAUDE_SKILL_DIR}/references/pdf-aus-html.md` lesen.
 
 ## Grenzen
 
 - Originale nur aus dem eigenen Heimordner, iCloud Drive und den Cloud-Ordnern (`~/Library/CloudStorage`, etwa OneDrive und SharePoint), nur Dokumente, keine versteckten Ordner und keine Verweise. Uploads in Cowork haben kein Original am Mac.
 - `zeigen` und `sprache` arbeiten nur in der Ablage. HTML und Dateien mit Makros zeigt `zeigen` nur im Finder.
-- Cowork kann beim ersten Aufruf eines Werkzeugs selbst nach einer Freigabe fragen. Den Dialog am Mac vor dem Übertragen ersetzt das nicht.
+- Eine Freigabe von Cowork beim ersten Aufruf ersetzt den Dialog am Mac vor dem Übertragen nicht.

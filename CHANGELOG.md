@@ -2,6 +2,17 @@
 
 Je Version, was sich für Nutzer ändert. Behobene Rückmeldungen mit der Nummer des Issues.
 
+## v8.8.0 (10.12.2026)
+
+`office` 8.5.0, `basis` 8.2.2. Befund aus dem Alltag: Nach Ablage, Arbeitskopie oder Übertragen stand nur der Pfad im Chat, den Link musste der Nutzer extra anfordern. Ohne lokalen Server öffnete `zeigen` nichts.
+
+- **Links zu jeder Datei (office):** `arbeitskopie` (holen, anlegen, zeigen), `arbeitskopie_uebertragen` und `office_vorschau` nennen die Zeilen `Link Datei:` und `Link Ordner:` mit `computer://` und dem Pfad am Mac, fertig prozentkodiert (Leerzeichen, `&`, Gedankenstrich, Umlaute, `~` bleibt). Nach dem Übertragen zeigen sie auf das Original. Die Skills `dateien`, `folien` und `excel` zeigen die Links bei jeder Übergabe ungefragt, der Pfad bleibt als Zusatz. Für selbst geschriebene Dateien steht die Regel zum Bilden in `references/ablage.md`.
+- **Links ohne lokalen Server (office):** Die VM kennt den Pfad am Mac nicht. `ohne_server.py einrichten --mac "<Ordner am Mac>"` merkt ihn je eingebundenem Ordner in `vm.mac` der `config.json`, `diagnose` zeigt ihn je Einbindung. Fehlt er, sagt eine Zeile `Link: fehlt`, was zu tun ist. `zeigen` nennt dort Pfad und Links.
+- **Übertragen nach Speichern in SharePoint (office):** SharePoint schreibt beim Speichern oft nur Eigenschaften neu, die Prüfsumme des Originals schlug trotzdem an. `arbeitskopie` merkt sich beim Holen je Teil der Datei eine Prüfsumme. Weicht das Original ab, vergleicht `arbeitskopie_uebertragen` die Teile ohne `docProps/` und `customXml/`: Sind nur diese anders, meldet es Inhalt gleich und überträgt erst mit `metadaten` nach Ja des Nutzers, der Dialog nennt das. Bei echten Änderungen bleibt es beim Abbruch, jetzt mit den geänderten Teilen. Arbeitskopien von vor 8.8 haben keine Teile, für sie gilt der alte Schutz.
+- **Ohne lokalen Server (office):** Findet Bash `ohne_server.py` nicht, sagt Claude, dass die Werkzeuge fehlen, und baut nichts mit eigenen Skripten nach.
+- **Profil (basis):** Die Vorlage sagt zur Ablage jetzt Danach Link und Pfad nennen.
+- **Update:** Claude einmal mit Cmd+Q beenden und neu öffnen. Ohne lokalen Server einmal `einrichten` mit `--mac` je eingebundenem Ordner, im eigenen Profil die Regel zur Ablage ebenso ändern.
+
 ## v8.7.1 (10.12.2026)
 
 `apple` 8.3.1, `basis` 8.2.1: Nachträge zum Weg ohne lokalen Server, aus der Review nach der Trennung von Arbeit und Privat.

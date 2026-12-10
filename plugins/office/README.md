@@ -49,7 +49,7 @@ Mit `mcp_nur_lesen` bleiben die lesenden Werkzeuge. Fehlt der Motor, melden sein
 | Datei | Aufgabe |
 |---|---|
 | `server.py` | Werkzeuge, Stufen, Umzug aus 7.3, Start des Motors unter `sandbox-exec` |
-| `ablage.py` | Arbeitskopien: `holen`, `liste`, `zeigen`, `uebertragen` mit Stand-Schutz (Prüfsumme), Sperrdatei von Office und Sicherung |
+| `ablage.py` | Arbeitskopien: `holen`, `liste`, `zeigen`, `uebertragen` mit Stand-Schutz (Prüfsumme), Sperrdatei von Office und Sicherung. Nennt zu jeder Datei `Link Datei` und `Link Ordner` (computer://, Pfad am Mac) |
 | `sprache.py` | Sprache von .pptx und .docx prüfen und setzen, nur in der Ablage |
 | `office.py` | Vorschau (PDF, PNG) und Nachrechnen mit LibreOffice und pdftoppm, mit dem Python des Servers |
 | `sperren.py` | gesperrte Orte und Regeln für `sandbox-exec`, gemeinsam für Server und `office.py` |

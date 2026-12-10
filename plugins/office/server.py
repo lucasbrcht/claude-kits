@@ -37,7 +37,7 @@ import sperren
 from mcp_basis import Fehler, Werkzeug, opt, schalter, text
 
 NAME = "office"
-VERSION = "8.4.0"
+VERSION = "8.5.0"
 STANDARD_ABLAGE = "~/Claude"  # wie STANDARD_ORDNER in ablage.py
 WURZEL = Path(__file__).resolve().parent
 lauf = mb.Lauf(WURZEL, NAME)
@@ -113,7 +113,8 @@ def anlegen(a: dict) -> tuple:
 
 
 def arbeitskopie_uebertragen(a: dict) -> tuple:
-    return lauf("ablage.py", ["--ausfuehren", "uebertragen", *bereich_thema(a), "--", text(a, "datei", True, 255)],
+    return lauf("ablage.py", ["--ausfuehren", "uebertragen", *bereich_thema(a),
+                              *opt("--metadaten", schalter(a, "metadaten")), "--", text(a, "datei", True, 255)],
                 zeit=170)
 
 
@@ -138,6 +139,8 @@ def uebertragen_vorschau(a: dict) -> str:
                       ("Thema", a.get("thema")),
                       "Ersetzt den Inhalt des Originals, andere sehen es" if original
                       else "Original unbekannt, das Werkzeug bricht dann ab",
+                      "Ersetzt auch neuere Metadaten am Original (docProps, customXml)" if a.get("metadaten") is True
+                      else "",
                       SYNC_HINWEIS if synchronisiert(original) else "")
 
 
@@ -588,9 +591,12 @@ WERKZEUGE = [
              arbeitskopie, pflicht=("aktion",), zeit=170),
     Werkzeug("arbeitskopie_uebertragen", "Arbeitskopie übertragen",
              "Inhalt der Arbeitskopie in die Originaldatei am selben Ort schreiben, Links und Versionen bleiben. Nur "
-             "wenn der Nutzer übertragen sagt. Bricht ab, wenn sich das Original geändert hat.", "nachfrage",
+             "wenn der Nutzer übertragen sagt. Bricht ab, wenn sich das Original geändert hat, mit den Teilen.",
+             "nachfrage",
              {"bereich": BEREICH, "thema": d(S, "Themen-Ordner der Arbeitskopie"),
-              "datei": d(S, "Dateiname der Arbeitskopie")},
+              "datei": d(S, "Dateiname der Arbeitskopie"),
+              "metadaten": d(B, "nur nach Ja des Nutzers: übertragen, obwohl am Original nur Metadaten (docProps, "
+                                "customXml) neu sind, der Inhalt gleich")},
              arbeitskopie_uebertragen, pflicht=("bereich", "thema", "datei"), zeit=170, vorschau=uebertragen_vorschau),
     Werkzeug("office_einstellungen", "Einstellungen office",
              "Zeigt die config.json von office (Ablage, Suchordner, Motor) und die Vorlage für fehlende Abschnitte.",

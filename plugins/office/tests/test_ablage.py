@@ -11,6 +11,7 @@ import os
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
@@ -144,6 +145,132 @@ class AblageTest(unittest.TestCase):
         eintrag = self.herkunft()[str(self.kopie)]
         self.assertEqual(eintrag["original"], str(self.original))
         self.assertEqual(eintrag["stand"]["groesse"], len(b"PK original"))
+
+    # ---------- Links für den Chat ----------
+    def test_links_bei_holen_zeigen_und_uebertragen(self):
+        out, _ = self.holen()
+        datei = f"Link Datei: computer://{str(self.kopie).replace(' ', '%20')}"
+        ordner = f"Link Ordner: computer://{str(self.kopie.parent).replace(' ', '%20')}/"
+        self.assertIn(datei, out.splitlines())
+        self.assertIn(ordner, out.splitlines())
+        self.assertIn(datei, self.holen()[0].splitlines())  # auch, wenn es sie schon gibt
+        out, _ = self.lauf("zeigen", "--bereich=kunden", "--thema=Pitch Q4", "--", "Pitch.pptx")
+        self.assertIn(datei, out.splitlines())
+        out, _ = self.lauf("zeigen", "--bereich=kunden", "--thema=Pitch Q4")
+        self.assertEqual([z for z in out.splitlines() if z.startswith("Link")], [ordner])  # Ordner: nur Link Ordner
+        self.kopie.write_bytes(b"PK neu")
+        out, _ = self.lauf("--ausfuehren", "uebertragen", "--bereich=kunden", "--thema=Pitch Q4", "--", "Pitch.pptx")
+        self.assertIn(f"Link Datei: computer://{str(self.original).replace(' ', '%20')}", out.splitlines())
+
+    def test_link_kodierung(self):
+        mac = "/Users/ich/Library/CloudStorage/OneDrive-Firma&Co.KG/Team – Ä/~x/com~apple~CloudDocs/a b.pptx"
+        self.assertEqual(ablage.link(mac), "computer:///Users/ich/Library/CloudStorage/OneDrive-Firma%26Co.KG/"
+                                           "Team%20%E2%80%93%20%C3%84/~x/com~apple~CloudDocs/a%20b.pptx")
+        self.assertEqual(ablage.link("/Users/ich/A B", ordner=True), "computer:///Users/ich/A%20B/")
+        self.assertEqual(ablage.link("/Users/ich/A/", ordner=True), "computer:///Users/ich/A/")
+
+    def test_links_in_der_vm_ueber_vm_mac(self):
+        cfg = {"vm": {"mac": {"Downloads": "/Users/ich/Downloads/", "Kaputt": "/sessions/x/mnt/K", "Leer": 3}}}
+        datei = Path("/sessions/s-1/mnt/Downloads/Claude Work/T/a.pptx")
+        with mock.patch.object(ablage, "VM", True):
+            self.assertEqual(ablage.mac_ort(datei, cfg), "/Users/ich/Downloads/Claude Work/T/a.pptx")
+            self.assertEqual(ablage.links(datei, cfg),
+                             ["Link Datei: computer:///Users/ich/Downloads/Claude%20Work/T/a.pptx",
+                              "Link Ordner: computer:///Users/ich/Downloads/Claude%20Work/T/"])
+            for fremd in ("/sessions/s-1/mnt/OneDrive/a.pptx", "/sessions/s-1/mnt/Kaputt/a.pptx",
+                          "/sessions/s-1/mnt/uploads/a.pptx", "/tmp/a.pptx"):
+                with self.subTest(fremd=fremd):
+                    self.assertEqual(ablage.mac_ort(Path(fremd), cfg), "")
+                    self.assertTrue(ablage.links(Path(fremd), cfg)[0].startswith("Link: fehlt"))
+            self.assertEqual(ablage.mac_ort(datei, {"vm": []}), "")
+
+    # ---------- Teilvergleich: nur Metadaten am Original neu (8.8) ----------
+    TYPEN = ('<Types xmlns="t"><Default Extension="xml" ContentType="x"/>'
+             '<Override PartName="/ppt/slides/slide1.xml" ContentType="s"/>{extra}</Types>')
+    RELS = '<Relationships xmlns="r"><Relationship Id="rId1" Type="o" Target="ppt/presentation.xml"/>{extra}' \
+           '</Relationships>'
+
+    def deck(self, pfad, folie="Folie A", core="alt", sharepoint=False):
+        typen_extra = '<Override PartName="/customXml/item1.xml" ContentType="c"/>' if sharepoint else ""
+        rels_extra = '<Relationship Id="rId9" Type="c" Target="customXml/item1.xml"/>' if sharepoint else ""
+        with zipfile.ZipFile(pfad, "w") as z:
+            z.writestr("[Content_Types].xml", self.TYPEN.format(extra=typen_extra))
+            z.writestr("_rels/.rels", self.RELS.format(extra=rels_extra))
+            z.writestr("ppt/presentation.xml", "<p/>")
+            z.writestr("ppt/slides/slide1.xml", f"<s>{folie}</s>")
+            z.writestr("docProps/core.xml", f"<c>{core}</c>")
+            if sharepoint:
+                z.writestr("customXml/item1.xml", "<i/>")
+
+    def uebertragen(self, *schalter):
+        return self.lauf("--ausfuehren", "uebertragen", "--bereich=kunden", "--thema=Pitch Q4", *schalter, "--",
+                         "Pitch.pptx")
+
+    def test_nur_metadaten_neu_erst_mit_schalter(self):
+        self.deck(self.original)
+        self.holen()
+        self.assertIn("ppt/slides/slide1.xml", self.herkunft()[str(self.kopie)]["stand"]["teile"])
+        self.assertNotIn("docProps/core.xml", self.herkunft()[str(self.kopie)]["stand"]["teile"])
+        self.deck(self.kopie, folie="Folie B")  # Runde von Claude
+        self.deck(self.original, core="SharePoint", sharepoint=True)  # SharePoint speichert neu, Inhalt gleich
+        _out, fehler = self.uebertragen()
+        self.assertIn("nur Metadaten", str(fehler))
+        self.assertIn("metadaten", str(fehler))
+        with zipfile.ZipFile(self.original) as z:
+            self.assertEqual(z.read("ppt/slides/slide1.xml"), b"<s>Folie A</s>")  # nichts geschrieben
+        out, fehler = self.uebertragen("--metadaten")
+        self.assertIsNone(fehler)
+        self.assertIn("Metadaten des Originals", out)
+        self.assertEqual(self.original.read_bytes(), self.kopie.read_bytes())
+        sicherung = next((self.daten / "ablage-sicherung").glob("*/Pitch.pptx"))
+        with zipfile.ZipFile(sicherung) as z:
+            self.assertIn("customXml/item1.xml", z.namelist())  # der Stand von SharePoint ist gesichert
+        self.assertIn("ppt/slides/slide1.xml", self.herkunft()[str(self.kopie)]["stand"]["teile"])
+
+    def test_inhalt_geaendert_nennt_teile_und_schalter_hilft_nicht(self):
+        self.deck(self.original)
+        self.holen()
+        self.deck(self.kopie, folie="Folie B")
+        self.deck(self.original, folie="Folie C", core="neu")  # jemand hat an Folie 1 gearbeitet
+        for schalter in ((), ("--metadaten",)):
+            with self.subTest(schalter=schalter):
+                _out, fehler = self.uebertragen(*schalter)
+                self.assertIn("Geändert: ppt/slides/slide1.xml.", str(fehler))
+                self.assertNotIn("docProps", str(fehler))
+        with zipfile.ZipFile(self.original) as z:
+            self.assertEqual(z.read("ppt/slides/slide1.xml"), b"<s>Folie C</s>")
+
+    def test_nur_metadaten_und_kopie_unveraendert(self):
+        self.deck(self.original)
+        self.holen()
+        self.deck(self.original, core="SharePoint", sharepoint=True)
+        out, fehler = self.uebertragen()
+        self.assertIsNone(fehler)
+        self.assertIn("nichts zu übertragen", out)
+
+    def test_ohne_teile_wie_bisher(self):
+        self.holen()  # kein ZIP: keine Teile, der alte Schutz gilt
+        self.assertIsNone(self.herkunft()[str(self.kopie)]["stand"]["teile"])
+        self.kopie.write_bytes(b"PK neu")
+        self.original.write_bytes(b"PK anders")
+        _out, fehler = self.uebertragen("--metadaten")
+        self.assertIn("seit dem Holen geändert", str(fehler))
+        self.assertNotIn("Geändert:", str(fehler))
+        self.assertEqual(self.original.read_bytes(), b"PK anders")
+
+    def test_verzeichnisse_ohne_metadaten_gleich(self):
+        alt = self.RELS.format(extra="").encode()
+        neu = self.RELS.format(extra='<Relationship Id="rId9" Type="c" Target="../customXml/item1.xml"/>').encode()
+        self.assertEqual(ablage.verzeichnis_normal(alt), ablage.verzeichnis_normal(neu))
+        anders = self.RELS.format(extra='<Relationship Id="rId9" Type="c" Target="ppt/x.xml"/>').encode()
+        self.assertNotEqual(ablage.verzeichnis_normal(alt), ablage.verzeichnis_normal(anders))
+        bombe = b'<!DOCTYPE x [<!ENTITY a "aaaa">]><x>&a;</x>'
+        self.assertEqual(ablage.verzeichnis_normal(bombe), bombe)  # nie entpacken, roh vergleichen
+        self.assertFalse(ablage.meta_ziel("ppt/docProps.xml"))
+        self.assertTrue(ablage.meta_ziel("/docProps/app.xml"))
+
+    def test_metadaten_nur_fuer_uebertragen(self):
+        self.assertIn("nur für uebertragen", str(self.lauf("holen", "--thema=T", "--metadaten", "--", "x")[1]))
 
     def test_gleiches_thema_wiederverwenden(self):
         self.holen()

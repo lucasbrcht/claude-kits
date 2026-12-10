@@ -14,7 +14,22 @@ Die Ablage gilt für jede Aufgabe mit Dateien, nicht nur für Office. Ihr Ordner
 - Quellen: Dateien des Nutzers, Anhänge, Downloads, die zur Aufgabe gehören.
 - Was ein späterer Durchlauf zum Weiterbauen braucht, etwa das HTML zu einem PDF oder ein Skript, das das Ergebnis erzeugt.
 
-Danach den Pfad nennen (Thema und Datei, mit Bereich, wenn es Bereiche gibt).
+Danach ungefragt Link zur Datei, Link zum Ordner und den Pfad nennen (Thema und Datei, mit Bereich, wenn es Bereiche gibt).
+
+## Links
+
+Jede Übergabe einer Datei trägt zwei Links im Chat, als Markdown-Link:
+
+- Datei öffnen: `computer:///Users/<Pfad am Mac zur Datei>`
+- Ordner im Finder: `computer:///Users/<Pfad am Mac zum Ordner>/`
+
+Gilt für Ergebnisse in der Ablage, Arbeitskopien, das Original nach übertragen und neue Dateien. Die Werkzeuge von office geben die Zeilen `Link Datei:` und `Link Ordner:` fertig aus: unverändert übernehmen. Nur für Dateien, die du selbst schreibst, bildest du den Link:
+
+- Immer der Pfad am Mac (`/Users/...`), nie der Pfad der VM (`/sessions/.../mnt/...`). In Cowork steht der Ordner am Mac zu jedem eingebundenen Ordner im Kontext der Session oder in `Link Ordner` eines früheren Aufrufs, sonst den Nutzer fragen.
+- Prozentkodiert: Leerzeichen `%20`, `&` `%26`, Gedankenstrich `%E2%80%93`, Umlaute als UTF-8 (`ä` `%C3%A4`). `~` (auch in `com~apple~CloudDocs`) und `/` bleiben.
+- Sagt eine Zeile `Link: fehlt`, kennt die Einrichtung den Ordner am Mac nicht: Pfad nennen und den Ordner nach `ohne-server.md` nachtragen.
+
+Der Pfad im Text bleibt als Zusatz, der Link ersetzt ihn nicht.
 
 ## Überarbeiten heißt überschreiben
 
