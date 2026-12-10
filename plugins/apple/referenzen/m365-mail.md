@@ -40,13 +40,14 @@ Wie im Skill: Mail aus dem Connector mit `mail_suchen` (`message_id`, `profil` A
 
 Gilt, wenn die Werkzeuge des Servers `apple` fehlen, etwa weil die Organisation lokale MCP-Server sperrt: `ToolSearch` mit `mail_entwurf` findet nichts. Dann gibt es keine Brücke über `mail_suchen` und Apple Mail. Der Connector legt Entwürfe direkt im Ordner Entwürfe des Exchange-Kontos an, dort sieht der Nutzer sie in Outlook und in Apple Mail. Er prüft und sendet selbst.
 
-**Werkzeuge** zusätzlich zu denen oben gebündelt laden: `outlook_create_draft`, `outlook_create_reply_draft`, `outlook_create_reply_all_draft`.
+**Werkzeuge** zusätzlich zu denen oben gebündelt laden: `outlook_create_draft`, `outlook_create_reply_draft`, `outlook_create_reply_all_draft`, `outlook_update_draft`.
 
 | Connector-Werkzeug | Wofür |
 |---|---|
 | `outlook_create_draft` | neue Mail als Entwurf |
 | `outlook_create_reply_draft` | Antwort an den Absender als Entwurf, mit Verlauf |
 | `outlook_create_reply_all_draft` | Antwort an alle als Entwurf, mit Verlauf |
+| `outlook_update_draft` | eigenen Entwurf ändern, für eine neue Fassung |
 
 Annahme, beim ersten Lauf je Session prüfen: Namen und Parameter stammen aus der Liste der Berechtigungen des Connectors, nicht aus seinem Schema. Vor dem ersten Aufruf das Schema über `ToolSearch` ansehen und die Parameter von dort nehmen (vermutlich Empfänger als Liste von Adressen, Betreff und Text, bei Antworten die ID der Mail aus `outlook_email_search` und ein Kommentar oder Text). Heißt ein Werkzeug anders, gilt das mit `draft` im Namen. Werkzeuge mit `send` oder `forward` im Namen nie, auch nicht auf "senden".
 
@@ -62,13 +63,15 @@ Annahme, beim ersten Lauf je Session prüfen: Namen und Parameter stammen aus de
 3. `outlook_create_reply_draft` mit der ID des Treffers und dem Text. `outlook_create_reply_all_draft` nur, wenn der Nutzer "allen" sagt oder die Antwort erkennbar alle Empfänger betrifft, im Zweifel fragen. Den Verlauf hängt Exchange selbst an, nicht in den Text kopieren.
 4. Nachfassen auf eine eigene gesendete Mail: neue Mail mit "Re:" an die Empfänger, wie im Skill.
 
-**Danach** in zwei Zeilen: Betreff, An und Cc, dass der Entwurf im Ordner Entwürfe des Arbeitskontos liegt (Outlook und Apple Mail) und der Nutzer ihn dort prüft und sendet. Den Text nicht wiederholen. Ein Entwurf ist über diesen Weg nicht änderbar: für eine neue Fassung einen neuen Entwurf anlegen und sagen, dass der Nutzer den alten verwirft.
+**Danach** in zwei Zeilen: Betreff, An und Cc, dass der Entwurf im Ordner Entwürfe des Arbeitskontos liegt (Outlook und Apple Mail) und der Nutzer ihn dort prüft und sendet. Den Text nicht wiederholen.
+
+**Neue Fassung:** `outlook_update_draft` mit der ID des Entwurfs (aus der Antwort beim Anlegen oder über `outlook_email_search` mit `folderName: "Drafts"`) und dem vollständigen neuen Text samt Signatur. Nur eigene Entwürfe aus dieser Session oder solche, die der Nutzer nennt. Fehlt das Werkzeug, einen neuen Entwurf anlegen und sagen, dass der Nutzer den alten verwirft.
 
 **Senden:** nie über den Connector, auch nicht auf ausdrückliches "senden". Dann sagen: Der Entwurf liegt bereit, senden geht in Outlook oder Apple Mail.
 
 ## Fehlerbilder
 
-- Löschen, Papierkorb, Filter und Label-Verwaltung sind gesperrt. Was weg soll, macht der Nutzer selbst.
+- Löschen, Papierkorb, Filter und Label-Verwaltung nie, auch wenn der Connector Werkzeuge dafür anbietet (gesperrt sind sie nur, wenn die Einrichtung sie sperrt). Was weg soll, macht der Nutzer selbst.
 - Nach einem Fehler beim Weiterleiten erst unter Gesendet nachsehen, ob die Mail raus ist, nie blind wiederholen.
 - Nach einem Fehler beim Anlegen eines Entwurfs erst mit `outlook_email_search` und `folderName: "Drafts"` nachsehen, ob er schon da ist, nie blind wiederholen.
 - Lehnt der Connector etwas ab, die Meldung in einem Halbsatz nennen und den Weg über Apple Mail oder Outlook vorschlagen.

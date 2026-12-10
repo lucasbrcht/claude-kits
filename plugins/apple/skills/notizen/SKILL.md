@@ -20,6 +20,8 @@ Apple Notizen und Kontakte über die Werkzeuge des MCP-Servers `apple`. Sie lauf
 
 Dokumente, Arbeitskopien und die Regeln für PDF aus HTML stehen im Skill `dateien` des Plugins `office`.
 
+**Ohne die Werkzeuge** nie ausweichen: sagen, dass sie fehlen, den Inhalt im Chat liefern.
+
 ## Grundregeln
 
 1. **Nie löschen**, auch nicht auf Ansage. Es gibt kein Werkzeug dafür. Was weg soll, nennst du, löschen macht der Nutzer selbst in Notizen.

@@ -2,6 +2,17 @@
 
 Je Version, was sich für Nutzer ändert. Behobene Rückmeldungen mit der Nummer des Issues.
 
+## v8.7.1 (10.12.2026)
+
+`apple` 8.3.1, `basis` 8.2.1: Nachträge zum Weg ohne lokalen Server, aus der Review nach der Trennung von Arbeit und Privat.
+
+- **Tagesstart ohne Server (basis):** Fehlen die Werkzeuge von apple, kommen Termine aus `outlook_calendar_search` und Aufgaben aus `_ausgang/erinnerungen.json`, mit dem Hinweis, dass private Termine fehlen.
+- **Einladungen ohne Server (apple):** Termine mit Teilnehmern entstehen nur als Entwurf in Outlook im Web, `outlook_create_event` mit Teilnehmern gibt es auf diesem Weg auch auf "senden" nicht.
+- **Entwurf ändern (apple):** Ohne Server ändert `outlook_update_draft` einen eigenen Entwurf, statt einen zweiten anzulegen.
+- **Löschen, Filter, Labels (apple):** Die Referenzen sagen jetzt nie, auch wenn der Connector die Werkzeuge anbietet. Gesperrt sind sie nur, wenn die Einrichtung sie sperrt.
+- **Notizen ohne Server (apple):** Eigener Abschnitt: kein Ausweichen, Text im Chat liefern.
+- **Kalender (apple):** Die Regel zu `nur_belegt` beschreibt, was das Werkzeug tut: belegte Zeiten immer, ausgeblendet nur zusammen mit `hidden_calendars`.
+
 ## v8.7.0 (10.12.2026)
 
 `office` 8.4.0, `apple` 8.3.0, dazu `chat` 7.0.5 und `service` 7.2.5 mit der gemeinsamen `kit_basis.py`. Anlass: Eine Organisation sperrt lokale MCP-Server, die Skills laden, die Werkzeuge fehlen.

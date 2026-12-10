@@ -72,12 +72,12 @@ https://outlook.office.com/calendar/deeplink/compose?subject=<Betreff>&startdt=<
 
 Jeden Wert URL-kodieren (Leerzeichen `%20`, Umlaute als UTF-8, `@` als `%40`, `&` als `%26`), den Link unter 2000 Zeichen halten. Annahme, beim ersten Lauf prüfen: Der Link kennt keinen verlässlichen Schalter für eine Teams-Besprechung, den setzt der Nutzer im Fenster. Öffnet der Link nur den Kalender ohne Entwurf, dieselben Parameter mit `https://outlook.office.com/calendar/action/compose?rru=addevent&...` versuchen.
 
-Im Chat zeigen: Betreff, Tag mit Datum und Uhrzeit, Teilnehmer mit Adresse, Text, darunter den Link als anklickbaren Link mit dem Text `Entwurf in Outlook öffnen`. Dazu ein Satz: Erst mit Senden im Fenster gehen die Einladungen raus. Nur wenn der Nutzer danach ausdrücklich "senden" für genau diesen Termin sagt, statt des Links `outlook_create_event` wie in Schritt 5 oben.
+Im Chat zeigen: Betreff, Tag mit Datum und Uhrzeit, Teilnehmer mit Adresse, Text, darunter den Link als anklickbaren Link mit dem Text `Entwurf in Outlook öffnen`. Dazu ein Satz: Erst mit Senden im Fenster gehen die Einladungen raus. Auf diesem Weg nie `outlook_create_event` mit Teilnehmern, auch nicht auf ausdrückliches "senden": Die Einladung sendet der Nutzer im Fenster.
 
 **Verschieben, zusagen, absagen, Urlaub:** wie in den Abschnitten oben, die Konfliktprüfung mit `outlook_calendar_search`. Eigene Blocker ohne Teilnehmer verschiebt `outlook_update_event` mit `eventId`, `start` und `end`, die Nachfrage der App ist die Freigabe. Den Eintrag Urlaub im gemeinsamen privaten Kalender gibt es auf diesem Weg nicht: sagen, dass der Nutzer ihn selbst einträgt.
 
 ## Fehlerbilder
 
 - Nach einem Fehler beim Anlegen oder Ändern erst mit `outlook_calendar_search` prüfen, ob der Termin schon existiert, nie blind wiederholen. Sonst gehen Einladungen doppelt raus.
-- Termine löschen ist gesperrt. Was weg soll, sagt der Nutzer in Outlook ab.
+- Termine nie löschen, auch wenn der Connector ein Werkzeug dafür anbietet (gesperrt ist es nur, wenn die Einrichtung es sperrt). Was weg soll, sagt der Nutzer in Outlook ab.
 - Lehnt der Connector etwas ab, die Meldung in einem Halbsatz nennen und den Weg über Outlook vorschlagen.

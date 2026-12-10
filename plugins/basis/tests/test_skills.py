@@ -16,7 +16,7 @@ SKILL_MAX = 8192  # Bytes je SKILL.md, Einzelheiten gehören in references/
 KOPF_RE = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 TAGESSTART = PLUGIN / "skills" / "tagesstart"
 # Werkzeuge der Connectoren, die der Tagesstart nennen darf (Microsoft 365, Gmail)
-CONNECTOR = {"outlook_email_search", "chat_message_search", "read_resource", "search_threads",
+CONNECTOR = {"outlook_email_search", "outlook_calendar_search", "chat_message_search", "read_resource", "search_threads",
              "teams_list_chats", "teams_create_chat", "teams_send_chat_message"}
 WERKZEUG_RE = re.compile(r"`([a-z]+(?:_[a-z0-9]+)+)`")
 BASH_RE = re.compile(r"```(?:bash|sh|zsh|shell)|\b(?:python3?|osascript|sqlite3|curl|git) |\$\(|\bcd ", re.I)
@@ -75,7 +75,7 @@ class Skills(unittest.TestCase):
 class Tagesstart(unittest.TestCase):
     def test_dateien(self):
         self.assertEqual(set(tagesstart_texte()), {"SKILL.md", "references/beispiel.md",
-                                                   "references/vorschlaege.md"})
+                                                   "references/vorschlaege.md", "references/ohne-server.md"})
         skill = tagesstart_texte()["SKILL.md"]
         for verweis in ("references/beispiel.md", "references/vorschlaege.md"):
             self.assertIn(verweis, skill)

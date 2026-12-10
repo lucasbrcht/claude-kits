@@ -26,6 +26,6 @@ Nur wenn Apple Mail nicht geht (nicht eingerichtet, unterwegs ohne Mac). Ein Ent
 
 ## Fehlerbilder
 
-- Löschen, Papierkorb, Spam, Filter und Labels sind im Connector gesperrt oder fragen. Was weg soll, macht der Nutzer selbst.
+- Löschen, Papierkorb, Spam, Filter und Labels nie, auch wenn der Connector Werkzeuge dafür anbietet (gesperrt sind sie oder fragen nur, wenn die Einrichtung es so festlegt). Was weg soll, macht der Nutzer selbst.
 - Lehnt der Connector etwas ab, die Meldung in einem Halbsatz nennen und den Weg über Apple Mail vorschlagen, nicht mit einem anderen Werkzeug um die Sperre herum.
 - Nach einem Fehler beim Anlegen erst nachsehen, ob der Entwurf schon da ist, nie blind wiederholen.

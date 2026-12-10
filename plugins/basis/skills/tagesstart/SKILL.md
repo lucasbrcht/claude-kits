@@ -21,7 +21,7 @@ Fehlt etwas, entfällt der Teil still.
 
 ## Quellen
 
-Höchstens 13 Aufrufe, das Laden von Werkzeugen zählt mit. Zu ladende Werkzeuge gebündelt in einem Schritt laden. Danach alle unabhängigen Aufrufe in einer Nachricht. Jeden Aufruf nur einmal. Was nicht installiert oder verbunden ist, fällt still weg, ohne Zeile. Scheitert eine vorhandene Quelle, ein Halbsatz unter Infos und weiter.
+Höchstens 13 Aufrufe, das Laden von Werkzeugen zählt mit. Werkzeuge gebündelt laden, danach alle unabhängigen Aufrufe in einer Nachricht. Jeden Aufruf nur einmal. Was nicht installiert oder verbunden ist, fällt still weg, ohne Zeile. Scheitert eine vorhandene Quelle, ein Halbsatz unter Infos und weiter.
 
 | Quelle | Aufruf (Wochenstart) | im Tagesstart |
 |---|---|---|
@@ -36,7 +36,8 @@ Höchstens 13 Aufrufe, das Laden von Werkzeugen zählt mit. Zu ladende Werkzeuge
 
 - **Outlook:** `outlook_email_search` mit `folderName: "Inbox"`, `afterDateTime: "2 days ago"` (`"3 days ago"`), `order: "newest"`, `limit: 15` (`limit: 25`, bei `nextOffset` eine zweite Seite). Gesendet für den Abgleich: `folderName: "Sent Items"`, `limit: 10`, `query: "received>=JJJJ-MM-TT AND NOT subject:Accepted AND NOT subject:Declined AND NOT subject:Tentative AND NOT subject:Canceled"` mit dem Datum vor zwei (drei) Tagen, deutsch dazu Angenommen, Abgelehnt, Vorbehalt, Abgesagt. Ohne `afterDateTime` und `order` (lehnt der Connector ab).
 - **Teams:** `chat_message_search` mit `query: "*"`, `recipient` eigene Arbeitsadresse, `afterDateTime` wie der Posteingang: Einzel- und Gruppenchats ohne Kanalposts. Erwähnungen mit `query` eigener Vorname nur am Wochenstart oder bei leerem Ergebnis. Eigene Nachrichten und Doppelte raus. Kanäle nur auf Zuruf. Chats in einem fremden Tenant erreicht der Connector nicht.
-- Google Kalender nur auf Zuruf. `read_resource` nur für bis zu drei unklare Mails und nur, solange das Budget reicht.
+- Ohne Werkzeuge von apple: `references/ohne-server.md`.
+- Google Kalender nur auf Zuruf. `read_resource` nur für bis zu drei unklare Mails.
 - **Kontext-Zeile:** am Wochenstart `Kontext: M Fragen warten, /basis:kontext startet das Interview`. Ohne Fragen keine Zeile, an anderen Tagen nie.
 
 ## Antwort nötig
