@@ -5,7 +5,7 @@ description: Ablage für alles zu einer Aufgabe, je Thema in einem Ordner der Ab
 
 # dateien
 
-Dokumente (PowerPoint, Word, Excel, PDF und andere) bearbeitest du nie am Original, sondern in einer Arbeitskopie in der Ablage. Die Werkzeuge kommen vom MCP-Server `office` und laufen am Mac. Ohne Plugin `office` gibt es sie nicht: dann nichts holen und nichts übertragen, das macht der Nutzer selbst. Den Inhalt bestehender Decks und Mappen ändern die Skills `folien` und `excel` (mit dem Motor von `office`), neue Dateien und Word die Skills `pptx`, `xlsx` und `docx` von Anthropic.
+Dokumente (PowerPoint, Word, Excel, PDF und andere) bearbeitest du nie am Original, sondern in einer Arbeitskopie in der Ablage. Die Werkzeuge kommen vom MCP-Server `office` und laufen am Mac. Ohne Plugin `office` gibt es sie nicht: dann nichts holen und nichts übertragen, das macht der Nutzer selbst. Ist das Plugin installiert, fehlen aber seine Werkzeuge (die Organisation sperrt lokale Server, etwa in Cowork einer Arbeits-Instanz), erst `${CLAUDE_SKILL_DIR}/references/ohne-server.md` lesen: Dann laufen dieselben Werkzeuge über Bash in der VM. Den Inhalt bestehender Decks und Mappen ändern die Skills `folien` und `excel` (mit dem Motor von `office`), neue Dateien und Word die Skills `pptx`, `xlsx` und `docx` von Anthropic.
 
 | Werkzeug | Zweck | Stufe |
 |---|---|---|

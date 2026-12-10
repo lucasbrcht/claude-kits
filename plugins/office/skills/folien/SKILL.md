@@ -6,7 +6,7 @@ argument-hint: [Deck oder Auftrag]
 
 # folien
 
-Decks ändern, ohne das Original anzufassen. Die Werkzeuge kommen vom MCP-Server `office` und laufen am Mac, in Cowork wie im Code-Tab. Holen, Anlegen, Ablage je Thema und Übertragen ins Original regelt der Skill `dateien`, hier geht es um den Inhalt. Neue Folien entstehen nach dem Abschnitt Neue Folien unten. Der Nutzer prüft in PowerPoint, nicht im Chat.
+Decks ändern, ohne das Original anzufassen. Die Werkzeuge kommen vom MCP-Server `office` und laufen am Mac, in Cowork wie im Code-Tab. Holen, Anlegen, Ablage je Thema und Übertragen ins Original regelt der Skill `dateien`, hier geht es um den Inhalt. Neue Folien entstehen nach dem Abschnitt Neue Folien unten. Der Nutzer prüft in PowerPoint, nicht im Chat. Fehlen die Werkzeuge, weil die Organisation lokale Server sperrt: erst `${CLAUDE_PLUGIN_ROOT}/skills/dateien/references/ohne-server.md` lesen, dort steht der Aufruf über Bash.
 
 | Werkzeug | Zweck | Stufe |
 |---|---|---|

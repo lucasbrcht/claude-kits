@@ -80,6 +80,10 @@ NAME_RE = re.compile(r"[^/\\:\x00-\x1f]{1,120}")
 THEMA_RE = re.compile(r"[^/\\:\x00-\x1f]{1,80}")
 VM_RE = re.compile(r"/sessions/[^/]+/mnt/([^/]+)/(.+)")
 NUR_COWORK = ("outputs", "uploads", ".claude", ".skills")  # Ordner der VM ohne Gegenstück am Mac
+# Ohne lokalen Server läuft das Skript selbst in der Linux-VM von Cowork (ohne_server.py). Dann sind Pfade der VM echt,
+# Originale liegen in eingebundenen Ordnern des Mac, und die Kennung der Session im Pfad wechselt mit jeder Session.
+VM = sys.platform.startswith("linux")
+VM_VORN_RE = re.compile(r"/sessions/[^/]+/mnt/")
 SUCHE_MAX = 40_000  # Ordner, die die Suche nach einem Pfad aus Cowork höchstens ansieht
 FOLGE = "Nichts geändert."
 
@@ -219,6 +223,13 @@ def mac_pfad(angabe: str) -> Path:
     """Absoluter Pfad am Mac, auch aus einem Pfad der VM von Cowork. Nicht aufgelöst: Verweise prüft der Aufrufer."""
     angabe = angabe.strip()
     treffer = VM_RE.fullmatch(angabe)
+    if VM:  # in der VM selbst ist der Pfad der VM der echte
+        if treffer and treffer.group(1) in NUR_COWORK:
+            raise kit_basis.abbruch(f"{angabe} liegt nur in Cowork (Upload oder Ausgabe), am Mac gibt es kein Original "
+                                    f"dazu.", FOLGE)
+        if not os.path.isabs(angabe):
+            raise kit_basis.abbruch(f"Pfad muss absolut sein: {angabe}.", FOLGE)
+        return Path(angabe)
     if treffer:
         ordnername, rest = treffer.groups()
         if ordnername in NUR_COWORK:
@@ -232,6 +243,25 @@ def mac_pfad(angabe: str) -> Path:
 
 
 # ---------- Herkunft ----------
+def vm_vorn() -> str:
+    """In der VM der Anfang /sessions/<id>/mnt/ der laufenden Session (aus dem Datenordner), sonst leer."""
+    if not VM:
+        return ""
+    treffer = VM_VORN_RE.match(str(DATEN_DIR))
+    return treffer.group(0) if treffer else ""
+
+
+def vm_umschreiben(wert, vorn: str):
+    """Pfade einer früheren Session auf die laufende umschreiben, in Schlüsseln und Texten, auch verschachtelt."""
+    if isinstance(wert, str):
+        return VM_VORN_RE.sub(vorn, wert, count=1) if VM_VORN_RE.match(wert) else wert
+    if isinstance(wert, dict):
+        return {vm_umschreiben(k, vorn): vm_umschreiben(v, vorn) for k, v in wert.items()}
+    if isinstance(wert, list):
+        return [vm_umschreiben(v, vorn) for v in wert]
+    return wert
+
+
 def herkunft_laden() -> dict:
     pfad = DATEN_DIR / HERKUNFT_DATEI
     if pfad.is_symlink():
@@ -243,7 +273,10 @@ def herkunft_laden() -> dict:
     except (OSError, ValueError):
         raise kit_basis.abbruch(f"{HERKUNFT_DATEI} im Datenordner ist nicht lesbar.", FOLGE) from None
     kopien = daten.get("kopien") if isinstance(daten, dict) else None
-    return kopien if isinstance(kopien, dict) else {}
+    if not isinstance(kopien, dict):
+        return {}
+    vorn = vm_vorn()
+    return vm_umschreiben(kopien, vorn) if vorn else kopien
 
 
 def herkunft_speichern(kopien: dict) -> None:
@@ -290,13 +323,20 @@ def quelle_pruefen(pfad: Path, cfg: dict, aus_ablage: bool = False) -> Path:
         raise kit_basis.abbruch(f"Original nicht gefunden: {pfad}.", FOLGE) from None
     if not echt.is_file():
         raise kit_basis.abbruch(f"{echt.name} ist keine Datei.", FOLGE)
-    heim = HEIM.resolve()
-    bibliothek = heim / "Library"
-    cloud = (bibliothek / "CloudStorage", bibliothek / "Mobile Documents")
-    if not unter(echt, heim) or (unter(echt, bibliothek) and not any(unter(echt, c) for c in cloud)):
-        raise kit_basis.abbruch(f"Originale nur aus dem eigenen Heimordner, iCloud Drive oder CloudStorage, nicht aus "
-                                f"{echt.parent}.", FOLGE)
-    teile = echt.relative_to(heim).parts
+    if VM:  # in der VM nur aus eingebundenen Ordnern des Mac, nie aus Uploads, Ausgaben und Ordnern der VM
+        treffer = VM_RE.fullmatch(str(echt))
+        if not treffer or treffer.group(1) in NUR_COWORK or treffer.group(1).startswith("."):
+            raise kit_basis.abbruch(f"Originale nur aus Ordnern des Mac, die Cowork eingebunden hat, nicht aus "
+                                    f"{echt.parent}.", FOLGE)
+        teile = (treffer.group(1), *Path(treffer.group(2)).parts)
+    else:
+        heim = HEIM.resolve()
+        bibliothek = heim / "Library"
+        cloud = (bibliothek / "CloudStorage", bibliothek / "Mobile Documents")
+        if not unter(echt, heim) or (unter(echt, bibliothek) and not any(unter(echt, c) for c in cloud)):
+            raise kit_basis.abbruch(f"Originale nur aus dem eigenen Heimordner, iCloud Drive oder CloudStorage, nicht "
+                                    f"aus {echt.parent}.", FOLGE)
+        teile = echt.relative_to(heim).parts
     if any(t.startswith(".") for t in teile) or echt.name.startswith("~$"):
         raise kit_basis.abbruch(f"{echt.name} liegt in einem versteckten Ordner oder ist eine Sperrdatei.", FOLGE)
     if echt.suffix.lower() not in ENDUNGEN:
@@ -705,6 +745,9 @@ def cmd_zeigen(cfg: dict, bereich: str, thema: str, angabe: str, finder: bool) -
         raise kit_basis.abbruch(f"Nicht gefunden: {pfad}.", FOLGE) from None
     if not in_ablage(echt, cfg):
         raise kit_basis.abbruch(f"Zeigen nur in der Ablage, nicht {echt.parent}.", FOLGE)
+    if VM:  # die VM kann am Mac nichts öffnen: Pfad nennen, der Nutzer öffnet selbst
+        print(f"In der VM nicht zu öffnen, am Mac selbst öffnen: {echt}")
+        return
     dokument = echt.is_dir() or (echt.is_file() and echt.suffix.lower() in OEFFNEN_ENDUNGEN)
     im_finder = finder or not dokument
     befehl = [os.environ.get("KITS_OEFFNEN", "").strip() or OEFFNEN, *(["-R"] if im_finder else []), str(echt)]

@@ -44,6 +44,10 @@ def abbruch(text: str, folge: str = "") -> SystemExit:
 DATENORDNER_UMGEBUNG = "KITS_DATENORDNER"
 _HEIM = Path(pwd.getpwuid(os.getuid()).pw_dir)  # aus der Benutzerdatenbank, nicht aus HOME
 DATENORDNER_WURZELN = (_HEIM / "Library" / "Application Support" / "Claude Kits", _HEIM / "Claude Kits")
+# Ohne lokalen Server läuft office auch in der Linux-VM von Cowork. Dort liegt der Datenordner in einem eingebundenen
+# Ordner des Mac (/sessions/<id>/mnt/<Ordner>/...), sonst ginge die Herkunft der Arbeitskopien mit der Session verloren.
+# Nur unter Linux und nie in den eigenen Ordnern der VM mit Punkt vorn (.claude, .skills).
+VM_ORDNER = re.compile(r"/sessions/[^/]+/mnt/[^/.][^/]*(?:/.*)?")
 
 
 def datenordner(kit) -> Path:
@@ -52,7 +56,8 @@ def datenordner(kit) -> Path:
     if not wert:
         return Path(kit).resolve()
     pfad = Path(wert).expanduser().resolve()
-    if not any(pfad == w.resolve() or w.resolve() in pfad.parents for w in DATENORDNER_WURZELN):
+    if not any(pfad == w.resolve() or w.resolve() in pfad.parents for w in DATENORDNER_WURZELN) \
+            and not (os.uname().sysname == "Linux" and VM_ORDNER.fullmatch(str(pfad))):
         raise abbruch(f"{DATENORDNER_UMGEBUNG} liegt nicht unter "
                       f"{' oder '.join(str(w) for w in DATENORDNER_WURZELN)}: {pfad}.", "Nichts ausgeführt.")
     return pfad

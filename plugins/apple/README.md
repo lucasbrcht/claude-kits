@@ -41,6 +41,19 @@ Der lokale MCP-Server `server.py` (über `.mcp.json`, Unterbau `mcp_basis.py`) r
 | Notizen | `notiz.py` |
 | Kontakte | `kontakte.py` (nur lesen) |
 | PDF aus HTML | `pdf.py` mit `html2pdf.swift` (WebKit) |
+| Erinnerungen ohne lokalen Server (Kurzbefehl Claude-Ausgang) | `ausgang.py`, gebaut mit `kurzbefehl.py` |
+
+## Ohne lokalen Server
+
+Sperrt eine Organisation lokale MCP-Server, laden die Skills weiter, die Werkzeuge fehlen. Dann gilt je Skill ein eigener Weg, beschrieben in den Referenzen:
+
+| Bereich | Weg | Wer gibt frei |
+|---|---|---|
+| Mail | Microsoft-365-Connector legt Entwürfe und Antworten im Arbeitskonto an, nie senden oder weiterleiten. Stilprofil aus `stil/mail-<profil>.md` im Kontextordner (`referenzen/m365-mail.md`) | Nutzer sendet in Outlook oder Apple Mail |
+| Kalender | Blocker ohne Teilnehmer mit `outlook_create_event`, Termine mit Teilnehmern als Link auf einen Entwurf in Outlook im Web (`referenzen/m365-kalender.md`) | Nachfrage der App, Senden im Fenster |
+| Erinnerungen | JSON-Dateien in `_ausgang/` der Ablage, der Kurzbefehl Claude-Ausgang führt sie aus und schreibt den Stand (`referenzen/ausgang.md`) | OK im Kurzbefehl |
+
+Der Kurzbefehl entsteht im Code-Tab mit `kurzbefehl.py`: Es kopiert `ausgang.py`, `reminders.py`, `eventkit_basis.py` und `kit_basis.py` nach `bin/ausgang/` im Datenordner (der Ort des Plugins wechselt mit jeder Version), schreibt den Kurzbefehl als Plist (Shell-Skript Vorschau, Hinweis mit Abbrechen, Shell-Skript Ausführen mit der Kennung der Vorschau, Ergebnis) und signiert ihn mit `shortcuts sign`. Ändert sich der Ausgang zwischen Vorschau und OK, führt `ausgang.py` nichts aus. Notizen von Erinnerungen gehen nie in den Stand.
 
 ## Voraussetzungen
 
@@ -50,7 +63,7 @@ Der lokale MCP-Server `server.py` (über `.mcp.json`, Unterbau `mcp_basis.py`) r
 
 ## Datenordner
 
-`config.json`, `style/`, `.venv` und die Entwurfsdateien liegen unter `~/Library/Application Support/Claude Kits/apple/`, nicht im Git und nicht im Plugin. Der Server liest nur dort und gibt den Ordner den Skripten als `KITS_DATENORDNER` mit. Von Hand ohne die Variable gilt der Plugin-Ordner (für Tests).
+`config.json`, `style/`, `.venv`, `bin/` (PDF-Programm, Kopie für den Kurzbefehl Claude-Ausgang) und die Entwurfsdateien liegen unter `~/Library/Application Support/Claude Kits/apple/`, nicht im Git und nicht im Plugin. Der Server liest nur dort und gibt den Ordner den Skripten als `KITS_DATENORDNER` mit. Von Hand ohne die Variable gilt der Plugin-Ordner (für Tests).
 
 ## config.json
 
@@ -109,6 +122,9 @@ python3 reminders.py done 'Reifen bestellen'
 python3 reminders.py aendern 'Reifen bestellen' --frist '2026-10-02 18:00' --prioritaet hoch
 python3 reminders.py list --text 'Reifen'
 python3 kontakte.py search 'Mustermann'
+python3 ausgang.py vorschau --ordner ~/Claude/_ausgang             # Aufträge zeigen, ändert nichts
+python3 ausgang.py stand --ordner ~/Claude/_ausgang --listen Aufgaben   # nur erinnerungen.json schreiben
+python3 kurzbefehl.py --ordner ~/Claude/_ausgang --ziel ~/Claude/Kurzbefehle   # Kurzbefehl bauen und signieren
 ```
 
 Jeder Befehl kennt `--help`. Exit-Codes: 0 ok (auch Vorschau), 1 Fehler und nichts geändert, 2 Aufruf falsch oder mehrdeutig, bei `mail.py` dazu 3 Antwort offen, aber Text nicht eingefügt, 4 neuer Entwurf leer, 5 neuer Entwurf mit anderem Absender als in `config.json`, 6 Signatur nicht wie `signatur_name`. Jeder Abbruch landet ohne Inhalt im Fehlerprotokoll des Pakets (`kit_basis.starten`).

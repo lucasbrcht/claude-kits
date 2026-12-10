@@ -1,9 +1,11 @@
 # Sicherheit: Gefahren und Gegenmaßnahmen
-Stand: 2026-12-04
+Stand: 2026-12-10
 
 Was im Paket schiefgehen kann, wer es auslöst und was dagegen steht. Erzwungen heißt: **Code** prüft der Server oder das Skript selbst, **Skill** steht nur in Skill, Hausregeln oder Anleitung des Servers und hängt davon ab, dass Claude sich daran hält, **beides** heißt, der Code begrenzt die Folgen und der Skill den Rest. Jedes Werkzeug der Stufe nachfrage aus `apple`, `chat`, `office` und `service` (`synology_server.py`) steht hier, `paket.py --pruefen` meldet sonst einen FEHLER.
 
 Gemeinsamer Unterbau aller Zeilen mit Dialog: Vor jedem Werkzeug der Stufe nachfrage zeigt `mcp_basis.Server.ausfuehren` einen Dialog von macOS (`mcp_basis.bestaetigen`). Vorauswahl ist Abbrechen, ohne Klick nach 120 Sekunden oder ohne möglichen Dialog gilt er als abgelehnt. Claude sieht den Dialog nicht und kann ihn nicht freigeben. Im Modus lesen (`KITS_NUR_LESEN` oder `mcp_nur_lesen` in der `config.json`) bietet der Server nur Werkzeuge der Stufe lesen an (`server.py`, Funktion `server`). Löschen gibt es in keinem Server.
+
+Ohne lokalen Server (Organisation sperrt ihn, `office/ohne_server.py` in der Linux-VM von Cowork) gilt für `office`: Es gibt keinen Dialog von macOS. Ein Werkzeug der Stufe nachfrage zeigt ohne `--freigabe` direkt hinter dem Skript nur, was geschähe, und endet mit Code 3. Die Freigabe gibt der Nutzer im Chat, das ist Skill, nicht Code. Der Motor, LibreOffice und pdftoppm laufen dort ohne `sandbox-exec`: Die VM ist die Abschirmung, sie sieht nur die in Cowork eingebundenen Ordner und erreicht das Netz nur über die Freigaben von Cowork. Am Mac läuft weiter nichts ohne Sandbox.
 
 | Gefahr | Wer | Bedingung | Was passiert | Folge | Gegenmaßnahme | Erzwungen | Stelle |
 |---|---|---|---|---|---|---|---|

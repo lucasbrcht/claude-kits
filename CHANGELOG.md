@@ -2,6 +2,18 @@
 
 Je Version, was sich für Nutzer ändert. Behobene Rückmeldungen mit der Nummer des Issues.
 
+## v8.7.0 (10.12.2026)
+
+`office` 8.4.0, `apple` 8.3.0, dazu `chat` 7.0.5 und `service` 7.2.5 mit der gemeinsamen `kit_basis.py`. Anlass: Eine Organisation sperrt lokale MCP-Server, die Skills laden, die Werkzeuge fehlen.
+
+- **office ohne Server:** Neues `ohne_server.py` ruft dieselben Werkzeuge wie der Server über Bash auf, in der Linux-VM von Cowork. Ablauf in `skills/dateien/references/ohne-server.md`: einmal `diagnose`, einmal `einrichten` mit dem eingebundenen Ordner der Ablage, dann die Werkzeuge mit ihren gewohnten Angaben als JSON.
+- **Freigabe im Chat:** Ohne Dialog am Mac zeigen `arbeitskopie_uebertragen` und `office_einstellungen_schreiben` erst nur, was geschähe. Ausgeführt wird erst mit `--freigabe` nach dem Ja des Nutzers.
+- **VM:** Herkunft der Arbeitskopien in `<Ablage>/.office-daten`, Pfade einer früheren Session schreibt das Plugin auf die laufende um. Motor, LibreOffice und pdftoppm laufen dort ohne `sandbox-exec`, die VM ist die Abschirmung. Am Mac ändert sich nichts.
+- **kit_basis (alle):** Datenordner unter Linux auch in eingebundenen Ordnern von Cowork.
+- **Mail ohne Server (apple):** Fehlen die Werkzeuge von apple, legt der Microsoft-365-Connector neue Mails und Antworten als Entwurf im Arbeitskonto an, mit Anrede, Gruß und Signatur im Text. Das Stilprofil kommt aus `stil/mail-<profil>.md` im Kontextordner. Senden und Weiterleiten über den Connector gibt es dann nie. Ablauf in `referenzen/m365-mail.md`.
+- **Kalender ohne Server (apple):** Eigene Blocker ohne Teilnehmer über `outlook_create_event`, die Nachfrage der App ist die Freigabe. Termine mit Teilnehmern als Link auf einen vorausgefüllten Entwurf in Outlook im Web, der Nutzer sendet selbst. Ablauf in `referenzen/m365-kalender.md`.
+- **Kurzbefehl Claude-Ausgang (apple):** Ohne Server legt Claude Erinnerungen als JSON-Datei in `_ausgang/` der Ablage. Der Kurzbefehl zeigt die Liste, führt nach OK aus (anlegen, abhaken, verschieben), legt die Dateien nach `erledigt/` und schreibt offene Erinnerungen nach `erinnerungen.json`. Hat sich der Ausgang nach der Vorschau geändert, führt er nichts aus. Gebaut mit `kurzbefehl.py`, Schema in `referenzen/ausgang.md`.
+
 ## v8.6.1 (09.12.2026)
 
 `apple` 8.2.1, Befund aus dem Alltag: Ein privater Mail-Entwurf trug die Arbeitssignatur. Apple Mail wählt die Signatur beim Erzeugen des Fensters, ein per Skript gesetzter Absender löst keinen Wechsel aus.

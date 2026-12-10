@@ -37,7 +37,7 @@ import sperren
 from mcp_basis import Fehler, Werkzeug, opt, schalter, text
 
 NAME = "office"
-VERSION = "8.3.0"
+VERSION = "8.4.0"
 STANDARD_ABLAGE = "~/Claude"  # wie STANDARD_ORDNER in ablage.py
 WURZEL = Path(__file__).resolve().parent
 lauf = mb.Lauf(WURZEL, NAME)
@@ -278,6 +278,9 @@ SKILL_PPTX = ("Library/Application Support/Claude/local-agent-mode-sessions/skil
               "Library/Application Support/*/*/local-agent-mode-sessions/skills-plugin/*/*/skills/pptx/scripts/"
               "office/validate.py")
 VM_ANFANG = ("/sessions/", "/mnt/", "/home/")
+# Läuft das Plugin selbst in der Cowork-VM (ohne_server.py, Linux), gibt es kein sandbox-exec: Die VM ist dort die
+# Abschirmung (kein Zugriff auf Mail, Schlüsselbund und die übrigen gesperrten Orte des Mac). Am Mac nie ohne Sandbox.
+VM = sys.platform.startswith("linux")
 
 
 def einstellungen() -> tuple:
@@ -305,6 +308,8 @@ def motor_python(daten: Path) -> Path:
     py = daten / VENV_PYTHON
     if os.access(py, os.X_OK):
         return py
+    if VM:  # Cowork-VM: python-pptx, openpyxl und lxml bringt das Python der VM mit (ohne_server.py diagnose prüft)
+        return Path(sys.executable)
     venv = daten / ".venv"
     raise Fehler(f"Motor nicht eingerichtet, es fehlt {py}. Ablauf im Skill dateien (references/einrichten.md), oder "
                  f"im Terminal: brew install python@3.12 poppler, brew install --cask libreoffice, python3.12 -m venv "
@@ -366,8 +371,9 @@ def motor(datei: Path, argumente: list, zeit: int = 120) -> tuple:
     if not Path(datei).is_file():
         return 1, f"{datei} fehlt. Nichts ausgeführt."
     zwischen = zwischenordner(daten)
-    befehl = [SANDBOX_EXEC, "-p", sandbox_profil(cfg, zwischen), str(py), "-I", "-B", str(datei),
-              *[str(a) for a in argumente]]
+    befehl = [str(py), "-I", "-B", str(datei), *[str(a) for a in argumente]]
+    if not VM:
+        befehl = [SANDBOX_EXEC, "-p", sandbox_profil(cfg, zwischen), *befehl]
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "DYLD_"))}
     env.update({mb.UMGEBUNG: str(daten), "TMPDIR": str(zwischen / "tmp") + "/", "LC_CTYPE": env.get("LC_CTYPE") or
                 "UTF-8"})

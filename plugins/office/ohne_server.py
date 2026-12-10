@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+"""Werkzeuge von office ohne lokalen MCP-Server, etwa in einer Organisation, die lokale Server sperrt.
+
+Läuft in der Linux-VM von Cowork (dort, wo der Server fehlt) und am Mac. Ruft dieselben Funktionen auf wie server.py,
+mit denselben Prüfungen der Angaben, nur über die Kommandozeile statt über MCP:
+
+  python3 ohne_server.py diagnose                          was die Umgebung kann, ändert nichts
+  python3 ohne_server.py einrichten --ablage <Ordner> [--suche <Ordner>]...
+                                                           VM: Datenordner <Ablage>/.office-daten mit config.json
+  python3 ohne_server.py liste                             Werkzeuge mit Stufe und Angaben
+  python3 ohne_server.py <werkzeug> '<JSON>'               wie das Werkzeug des Servers, JSON auch als @datei.json
+  python3 ohne_server.py --freigabe <werkzeug> '<JSON>'    Stufe nachfrage, nur nach Ja des Nutzers im Chat
+
+Freigabe: Werkzeuge der Stufe nachfrage (arbeitskopie_uebertragen, office_einstellungen_schreiben) zeigen am Mac sonst
+einen Dialog. Hier gibt es keinen. Ohne --freigabe direkt hinter dem Skript zeigt der Aufruf nur, was geschähe, und
+endet mit Code 3. Claude zeigt das dem Nutzer und ruft erst nach dessen Ja für genau diese Datei mit --freigabe auf.
+
+Datenordner: KITS_DATENORDNER, sonst in der VM der Ordner .office-daten in einem eingebundenen Ordner (einrichten legt
+ihn an, so bleibt die Herkunft der Arbeitskopien über Sessions erhalten), am Mac der Standard des Servers. In der VM
+schreibt jeder Aufruf Pfade einer früheren Session in der config.json auf die laufende um.
+
+In der VM läuft der Motor mit dem Python der VM und ohne sandbox-exec: Die VM ist dort die Abschirmung.
+Exit-Codes: 0 ok, 1 Fehler, 2 Aufruf falsch, 3 Freigabe nötig.
+"""
+from __future__ import annotations
+
+import glob
+import importlib.util
+import json
+import os
+import re
+import shutil
+import sys
+from pathlib import Path
+
+WURZEL = Path(__file__).resolve().parent
+sys.path.insert(0, str(WURZEL))
+
+VM = sys.platform.startswith("linux")
+DATEN_NAME = ".office-daten"
+VM_EINHAENGUNGEN = "/sessions/*/mnt/*"
+VM_VORN_RE = re.compile(r"/sessions/[^/]+/mnt/")
+UMGEBUNG = "KITS_DATENORDNER"
+FREIGABE = "--freigabe"
+MODULE = ("pptx", "openpyxl", "lxml", "defusedxml")
+
+
+def falsch(text: str) -> None:
+    print(text, file=sys.stderr)
+    sys.exit(2)
+
+
+def einhaengungen() -> list:
+    """Eingebundene Ordner der VM ohne die eigenen der VM (Punkt vorn, Uploads, Ausgaben)."""
+    return sorted(p for p in glob.glob(VM_EINHAENGUNGEN)
+                  if os.path.isdir(p) and not os.path.basename(p).startswith(".")
+                  and os.path.basename(p) not in ("outputs", "uploads"))
+
+
+def vm_datenordner() -> Path | None:
+    """Der eine Datenordner .office-daten mit config.json in den eingebundenen Ordnern, eine Ebene tief."""
+    treffer = [Path(e) / DATEN_NAME for e in einhaengungen()]
+    treffer += [Path(p) for e in einhaengungen() for p in glob.glob(os.path.join(glob.escape(e), "*", DATEN_NAME))]
+    treffer = [t for t in treffer if (t / "config.json").is_file() and not t.is_symlink()]
+    if len(treffer) > 1:
+        raise SystemExit(f"Mehrere Datenordner {DATEN_NAME}: {', '.join(map(str, treffer))}. KITS_DATENORDNER setzen.")
+    return treffer[0] if treffer else None
+
+
+def vm_umschreiben(wert, vorn: str):
+    if isinstance(wert, str):
+        return VM_VORN_RE.sub(vorn, wert, count=1) if VM_VORN_RE.match(wert) else wert
+    if isinstance(wert, dict):
+        return {k: vm_umschreiben(v, vorn) for k, v in wert.items()}
+    if isinstance(wert, list):
+        return [vm_umschreiben(v, vorn) for v in wert]
+    return wert
+
+
+def config_nachziehen(daten: Path) -> None:
+    """Pfade einer früheren Session in der config.json auf die laufende umschreiben (nur in der VM)."""
+    vorn = VM_VORN_RE.match(str(daten))
+    pfad = daten / "config.json"
+    if not vorn or pfad.is_symlink() or not pfad.is_file():
+        return
+    try:
+        alt = json.loads(pfad.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return  # der Aufruf selbst meldet die kaputte Datei
+    neu = vm_umschreiben(alt, vorn.group(0))
+    if neu != alt:
+        pfad.write_text(json.dumps(neu, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def datenordner_setzen() -> Path | None:
+    """KITS_DATENORDNER für server.py und die Skripte, in der VM aus .office-daten. None, wenn keiner da ist."""
+    wert = os.environ.get(UMGEBUNG, "").strip()
+    if wert:
+        return Path(wert).expanduser()
+    if not VM:
+        return None  # am Mac nimmt server.py seinen Standard im Datenordner
+    daten = vm_datenordner()
+    if daten is None:
+        return None
+    config_nachziehen(daten)
+    os.environ[UMGEBUNG] = str(daten)
+    return daten
+
+
+# ---------- Befehle ----------
+def diagnose() -> int:
+    """Nur lesen: Plattform, Python, Module, Programme, eingebundene Ordner, Datenordner."""
+    print(f"Plattform: {sys.platform}, {'Cowork-VM' if VM else 'Mac'}")
+    print(f"Python: {sys.executable} {sys.version.split()[0]}")
+    for name in MODULE:
+        print(f"Modul {name}: {'ja' if importlib.util.find_spec(name) else 'fehlt'}")
+    for programm in ("soffice", "libreoffice", "pdftoppm"):
+        print(f"Programm {programm}: {shutil.which(programm) or 'fehlt'}")
+    print(f"Plugin: {WURZEL}")
+    if VM:
+        for e in einhaengungen():
+            print(f"Eingebunden: {e} ({'schreibbar' if os.access(e, os.W_OK) else 'nur lesen'})")
+    try:
+        daten = datenordner_setzen()
+    except SystemExit as e:
+        print(f"Datenordner: {e}")
+        return 1
+    print(f"Datenordner: {daten or ('fehlt, erst einrichten' if VM else 'Standard des Servers')}")
+    return 0
+
+
+def einrichten(argv: list) -> int:
+    """VM: <Ablage>/.office-daten/config.json mit ablage.ordner und suche.ordner. Vorhandenes bleibt, nur diese Werte
+    ändern sich."""
+    ablage, suche, i = "", [], 0
+    while i < len(argv):
+        if argv[i] in ("--ablage", "--suche") and i + 1 < len(argv):
+            if argv[i] == "--ablage":
+                ablage = argv[i + 1]
+            else:
+                suche.append(argv[i + 1])
+            i += 2
+        else:
+            falsch(f"Unbekannt: {argv[i]}. einrichten --ablage <Ordner> [--suche <Ordner>]...")
+    if not ablage:
+        falsch("einrichten braucht --ablage <Ordner>, etwa den eingebundenen Ordner der Ablage.")
+    ort = Path(ablage)
+    if not ort.is_absolute() or not ort.is_dir() or ort.is_symlink():
+        raise SystemExit(f"{ablage} ist kein vorhandener Ordner (absolut, kein Verweis).")
+    if VM and not re.fullmatch(r"/sessions/[^/]+/mnt/[^/.][^/]*(?:/.*)?", str(ort.resolve())):
+        raise SystemExit(f"{ablage} liegt nicht in einem eingebundenen Ordner des Mac. Den Ordner in Cowork freigeben.")
+    for s in suche:
+        if not os.path.isabs(s) or not os.path.isdir(s):
+            raise SystemExit(f"Suchordner {s} gibt es nicht.")
+    daten = ort.resolve() / DATEN_NAME
+    if daten.is_symlink():
+        raise SystemExit(f"{daten} ist ein Verweis.")
+    daten.mkdir(exist_ok=True)
+    pfad = daten / "config.json"
+    cfg = json.loads(pfad.read_text(encoding="utf-8")) if pfad.is_file() else {}
+    if not isinstance(cfg, dict):
+        raise SystemExit(f"{pfad} ist kein JSON-Objekt.")
+    cfg.setdefault("ablage", {})["ordner"] = str(ort.resolve())
+    if suche:
+        cfg.setdefault("suche", {})["ordner"] = suche
+    pfad.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"Datenordner: {daten}\nAblage: {ort.resolve()}" + (f"\nSuchordner: {', '.join(suche)}" if suche else ""))
+    return 0
+
+
+def liste(server) -> int:
+    for w in server.WERKZEUGE:
+        angaben = ", ".join(f"{n}{'*' if n in w.pflicht else ''}" for n in w.eigenschaften)
+        print(f"{w.name} [{w.stufe}]: {w.beschreibung}\n  Angaben: {angaben or 'keine'} (* Pflicht)")
+    return 0
+
+
+def angaben_lesen(text: str) -> dict:
+    if text.startswith("@"):
+        try:
+            text = Path(text[1:]).read_text(encoding="utf-8")
+        except OSError as e:
+            falsch(f"Angaben nicht lesbar: {e.strerror or e}.")
+    try:
+        wert = json.loads(text or "{}")
+    except ValueError as e:
+        falsch(f"Angaben sind kein gültiges JSON: {e}.")
+    if not isinstance(wert, dict):
+        falsch("Angaben müssen ein JSON-Objekt sein.")
+    return wert
+
+
+def werkzeug_aufrufen(server, name: str, angaben: dict, freigabe: bool) -> int:
+    import mcp_basis as mb
+    werkzeug = next((w for w in server.WERKZEUGE if w.name == name), None)
+    if werkzeug is None:
+        falsch(f"Werkzeug unbekannt: {name}. Alle mit: ohne_server.py liste")
+    if werkzeug.stufe == "nachfrage" and not freigabe:
+        try:
+            vorschau = werkzeug.vorschau(angaben) if werkzeug.vorschau else ""
+        except Exception:
+            vorschau = ""
+        print(mb.dialog_text(werkzeug, angaben, vorschau))
+        print(f"\nFreigabe nötig: Das dem Nutzer zeigen. Erst nach seinem Ja für genau diesen Aufruf mit {FREIGABE} "
+              f"direkt hinter dem Skript wiederholen. Nichts ausgeführt.")
+        return 3
+    if freigabe and werkzeug.stufe != "nachfrage":
+        falsch(f"{FREIGABE} gilt nur für Werkzeuge der Stufe nachfrage, {name} hat {werkzeug.stufe}.")
+    if freigabe:  # die Freigabe hat der Nutzer im Chat gegeben, der Dialog am Mac entfällt
+        mb.bestaetigen = lambda _text: (True, "")
+    instanz = mb.Server(server.NAME, server.VERSION, server.WERKZEUGE, server.ANLEITUNG)
+    ist_fehler, text, bilder = instanz.ausfuehren(name, angaben)
+    print(text)
+    for bild in bilder:
+        print(f"Bild: {bild}")
+    return 1 if ist_fehler else 0
+
+
+def main(argv=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    freigabe = bool(argv) and argv[0] == FREIGABE
+    if freigabe:
+        argv = argv[1:]
+    if FREIGABE in argv:
+        falsch(f"{FREIGABE} steht nur direkt hinter dem Skript. Nichts ausgeführt.")
+    if not argv:
+        falsch(__doc__.strip())
+    befehl, rest = argv[0], argv[1:]
+    if befehl == "diagnose":
+        return diagnose()
+    if befehl == "einrichten":
+        return einrichten(rest)
+    datenordner_setzen()
+    import server  # erst jetzt: server.py und mcp_basis lesen KITS_DATENORDNER beim Aufruf
+    if befehl == "liste":
+        return liste(server)
+    if len(rest) > 1:
+        falsch("Angaben als ein JSON-Objekt in Anführungszeichen oder als @datei.json.")
+    return werkzeug_aufrufen(server, befehl, angaben_lesen(rest[0] if rest else "{}"), freigabe)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

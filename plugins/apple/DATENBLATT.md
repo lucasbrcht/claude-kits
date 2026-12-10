@@ -1,5 +1,5 @@
 # Datenblatt Plugin apple
-Stand: 2026-12-04 · Version 8.2.0
+Stand: 2026-12-10 · Version 8.3.0
 
 Was das Plugin tut, welche Daten es berührt, wo sie liegen und wo die Grenzen sind. Einzelheiten zu Gefahren und Gegenmaßnahmen stehen in `SICHERHEIT.md` des Pakets, Aufbau und Einstellungen in `README.md`.
 
@@ -17,6 +17,10 @@ Claude arbeitet mit den Apple-Apps am Mac: Mails in Apple Mail sichten, suchen, 
 | Claude | Kalender, Erinnerungen, Notizen | eigene Termine, Erinnerungen, Notizen | Werkzeuge der Stufe schreiben, Arbeitskalender, Termine mit Teilnehmern und geteilte Notizordner nur nach Dialog |
 | HTML-Datei in `pdf.ordner` | PDF daneben | gedrucktes PDF | `pdf_aus_html` |
 | gesendete Mails | Datenordner (`style/`) | Stichprobe mit Namen, Adressen und Nummern ersetzt, Statistik | `mail_stilprofil` mit `stilprobe` |
+| `_ausgang/` der Ablage | Erinnerungen | Aufträge anlegen, abhaken, verschieben aus JSON-Dateien | nur Kurzbefehl Claude-Ausgang, nach OK des Nutzers |
+| Erinnerungen | `_ausgang/erinnerungen.json` | offene Erinnerungen der Listen im Kurzbefehl: Titel, Liste, Fälligkeit, Priorität, ohne Notizen | jeder Lauf des Kurzbefehls |
+
+Ohne lokalen Server (Organisation sperrt ihn) schreiben die Skills Mails und Termine über den Microsoft-365-Connector als Entwurf ins Arbeitskonto. Das Plugin selbst ist daran nicht beteiligt, es gelten die Rechte des Connectors.
 
 Das Plugin selbst baut keine Verbindung ins Netz auf. Mails verschickt Apple Mail über die Konten des Nutzers, Abgleich von Kalender, Erinnerungen und Notizen läuft über deren Konten. Was ein Werkzeug als Ergebnis zurückgibt, ist Teil des Gesprächs und geht wie jede Eingabe an Claude, nach den Bedingungen des Claude-Kontos, mit dem der Nutzer arbeitet.
 
@@ -28,7 +32,8 @@ Das Plugin selbst baut keine Verbindung ins Netz auf. Mails verschickt Apple Mai
 | `style/` im selben Ordner | Stilprofile, Stichproben eigener gesendeter Mails, Signaturen | bis zur nächsten Stichprobe |
 | `entwurf.txt`, `antwort.txt` im selben Ordner | Text eines Entwurfs auf dem Weg nach Apple Mail | bis der Entwurf angelegt ist |
 | `~/Library/Application Support/Claude Kits/communication-kit/entwuerfe.json` | offene Entwürfe des Plugins: Betreff, Zeitpunkt, Prüfsummen, ohne Text | bis gesendet oder verworfen |
-| `bin/` und `.venv` im Datenordner | übersetztes Programm für PDF, Python mit EventKit | dauerhaft |
+| `bin/` und `.venv` im Datenordner | übersetztes Programm für PDF, Kopie von `ausgang.py` samt Modulen und unsigniertem Kurzbefehl (`bin/ausgang/`), Python mit EventKit | dauerhaft |
+| `_ausgang/` in der Ablage | Aufträge für Erinnerungen, erledigte unter `erledigt/`, Stand `erinnerungen.json` | bis der Nutzer sie löscht |
 | `~/Library/Application Support/Claude Kits/.fehler.jsonl` | Abbrüche der Skripte: Zeit, Plugin, Skript, Befehl, Exit-Code, ohne Inhalte | die letzten Zeilen, lokal |
 | `pdf.ordner`, Standard `~/Claude` | PDFs neben ihrer HTML-Datei | bis der Nutzer sie löscht |
 
@@ -37,6 +42,7 @@ Nichts davon steht im Paket oder im Git.
 ## Schutz
 
 - **Dialog am Mac:** `mail_senden`, `termin_mit_nachfrage` (Arbeitskalender, Termine mit Teilnehmern), `notiz_geteilt` und `einstellungen_schreiben` zeigen vorher einen Dialog von macOS, freigeben kann nur ein Klick am Mac.
+- **Kurzbefehl Claude-Ausgang:** läuft nur auf Tastendruck, zeigt alle Aufträge vor dem OK und führt nichts aus, wenn sich der Ausgang seit der Vorschau geändert hat. Nur anlegen, abhaken und verschieben mit festem Schema, ausgeschlossene Listen bleiben gesperrt, kein Löschen. Eine untergeschobene Datei sieht der Nutzer in der Liste.
 - **Feste Grenzen im Code:** Schreiben nur in Kalender aus `kalender.allowed_calendars`, nie in Exchange-Kalender ohne Dialog. Anhänge nur aus `mail.anhang_ordner`, PDF nur aus `pdf.ordner`, Standard je `~/Claude`. Ausgeschlossene Kalender, Listen und Notizordner liest das Plugin nie.
 - **Kein Löschen:** Kein Werkzeug löscht Mails, Termine, Erinnerungen, Notizen oder Kontakte.
 - **Nur lesen:** Mit `mcp_nur_lesen` in der `config.json` bietet der Server nur die lesenden Werkzeuge an.

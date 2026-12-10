@@ -63,6 +63,9 @@ ZEITLIMIT = 180  # Sekunden je Lauf von LibreOffice
 SEITEN_MAX = 6
 SOFFICE_MAC = "/Applications/LibreOffice.app/Contents/MacOS/soffice"
 SANDBOX_EXEC = "/usr/bin/sandbox-exec"
+# Cowork-VM (Linux): Dort gibt es kein sandbox-exec, die VM selbst ist die Abschirmung (ohne Mail, Schlüsselbund und
+# die übrigen gesperrten Orte des Mac, Netz nur über die Freigaben von Cowork). Am Mac läuft nichts ohne Sandbox.
+VM = sys.platform.startswith("linux")
 UMGEBUNG_ERLAUBT = ("FONTCONFIG_FILE", "FONTCONFIG_PATH", "LANG", "LC_ALL")
 PRAESENTATION = {".pptx", ".potx", ".ppsx"}  # dort korrigiert schrift_korrigieren Schnittnamen
 SCHNITTE = (("Bold Italic", "bi"), ("Regular", ""), ("Italic", "i"), ("Bold", "b"))  # längster zuerst
@@ -196,9 +199,16 @@ def soffice() -> str:
     return shutil.which("soffice") or (SOFFICE_MAC if os.path.exists(SOFFICE_MAC) else "")
 
 
+def abgeschirmt(profil_text: str, befehl: list) -> list:
+    """Befehl unter sandbox-exec mit dem Profil, in der Cowork-VM (VM) unverändert."""
+    return list(befehl) if VM else [SANDBOX_EXEC, "-p", profil_text, *befehl]
+
+
 def sandbox_profil(cfg: dict) -> str:
     """Alles erlaubt außer Verbindungen ins Netz und Lesen oder Schreiben an den gesperrten Orten: LibreOffice braucht
-    Schriften, Bibliotheken und Temp-Ordner, aber nie Mail, Nachrichten oder Schlüsselbund."""
+    Schriften, Bibliotheken und Temp-Ordner, aber nie Mail, Nachrichten oder Schlüsselbund. In der VM leer."""
+    if VM:
+        return ""
     regeln = ["(version 1)", "(allow default)", "(deny network-outbound (remote ip))"]
     regeln += sperren.sperr_regeln(sperren.orte(cfg, HEIM, APP_DATEN))
     return "\n".join(regeln) + "\n"
@@ -228,9 +238,10 @@ def starte(befehl, profil: Path, env: dict, zeitlimit: int):
 
 def libreoffice(profil_text: str, profil: Path, dateien: list, ausgabe: Path, ziel: str, env: dict,
                 zeitlimit: int) -> str:
-    """LibreOffice unter sandbox-exec, liefert die Meldung für den Fehlerfall."""
-    befehl = [SANDBOX_EXEC, "-p", profil_text, soffice(), f"-env:UserInstallation={profil.as_uri()}", "--headless",
-              "--norestore", "--convert-to", ziel, "--outdir", str(ausgabe), *[str(d) for d in dateien]]
+    """LibreOffice unter sandbox-exec (in der VM ohne), liefert die Meldung für den Fehlerfall."""
+    befehl = abgeschirmt(profil_text, [soffice(), f"-env:UserInstallation={profil.as_uri()}", "--headless",
+                                       "--norestore", "--convert-to", ziel, "--outdir", str(ausgabe),
+                                       *[str(d) for d in dateien]])
     r = starte(befehl, profil, env, zeitlimit)
     meldung = " ".join(z for z in (r.stderr or r.stdout or "").splitlines() if not z.startswith("Fontconfig"))
     return " ".join(meldung.split())[:300]
@@ -439,9 +450,9 @@ def bilder(profil_text: str, pdf: Path, stamm: str, seiten: list, lauf: Path, zi
     for s in seiten:
         bild = lauf / f"seite-{s}"
         try:
-            r = subprocess.run([SANDBOX_EXEC, "-p", profil_text, programm, "-png", "-scale-to", "900", "-f", str(s),
-                                "-l", str(s), "-singlefile", str(pdf), str(bild)], capture_output=True, text=True,
-                               timeout=60, env=env, stdin=subprocess.DEVNULL)
+            r = subprocess.run(abgeschirmt(profil_text, [programm, "-png", "-scale-to", "900", "-f", str(s), "-l",
+                                                         str(s), "-singlefile", str(pdf), str(bild)]),
+                               capture_output=True, text=True, timeout=60, env=env, stdin=subprocess.DEVNULL)
             meldung = " ".join((r.stderr or "").split())[:200]
         except subprocess.TimeoutExpired:
             meldung = "keine Antwort nach 60 Sekunden"

@@ -6,7 +6,7 @@ argument-hint: [Mappe oder Auftrag]
 
 # excel
 
-Bestehende Mappen ändern, ohne das Original anzufassen. Die Werkzeuge kommen vom MCP-Server `office` und laufen am Mac, in Cowork wie im Code-Tab. Holen, Ablage je Thema und Übertragen ins Original regelt der Skill `dateien`, hier geht es um den Inhalt. Für Formeln und Formate gelten die Regeln des xlsx-Skills von Anthropic, neue Mappen von Grund auf baut er selbst, abgelegt wird nach `dateien`.
+Bestehende Mappen ändern, ohne das Original anzufassen. Die Werkzeuge kommen vom MCP-Server `office` und laufen am Mac, in Cowork wie im Code-Tab. Holen, Ablage je Thema und Übertragen ins Original regelt der Skill `dateien`, hier geht es um den Inhalt. Für Formeln und Formate gelten die Regeln des xlsx-Skills von Anthropic, neue Mappen von Grund auf baut er selbst, abgelegt wird nach `dateien`. Fehlen die Werkzeuge, weil die Organisation lokale Server sperrt: erst `${CLAUDE_PLUGIN_ROOT}/skills/dateien/references/ohne-server.md` lesen, dort steht der Aufruf über Bash.
 
 | Werkzeug | Zweck | Stufe |
 |---|---|---|

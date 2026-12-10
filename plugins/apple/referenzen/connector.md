@@ -18,7 +18,7 @@ Eine Mail aus dem Connector beantworten heißt: sie in Apple Mail wiederfinden, 
 
 ## Ausweg: Entwurf über den Connector
 
-Nur wenn Apple Mail nicht geht (nicht eingerichtet, unterwegs ohne Mac). Ein Entwurf über den Connector (`create_draft`) hat keine Signatur, sie kommt aus dem Stilprofil des Kontos. Senden nie über den Connector ohne vorher gezeigten Entwurf und ausdrückliches "senden".
+Nur wenn Apple Mail nicht geht (nicht eingerichtet, unterwegs ohne Mac). Ein Entwurf über den Connector (`create_draft`) hat keine Signatur, sie kommt aus dem Stilprofil des Kontos. Senden nie über den Connector ohne vorher gezeigten Entwurf und ausdrückliches "senden". Fehlen die Werkzeuge des Servers `apple` ganz (Organisation sperrt lokale Server) und ist Microsoft 365 verbunden, gilt der Abschnitt Ohne lokalen Server in `m365-mail.md`: dort nie senden.
 
 ## Zeiten
 
