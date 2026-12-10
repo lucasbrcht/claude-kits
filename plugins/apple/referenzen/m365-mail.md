@@ -38,7 +38,7 @@ Wie im Skill: Mail aus dem Connector mit `mail_suchen` (`message_id`, `profil` A
 
 ## Ohne lokalen Server
 
-Gilt, wenn die Werkzeuge des Servers `apple` fehlen, etwa weil die Organisation lokale MCP-Server sperrt: `ToolSearch` mit `mail_entwurf` findet nichts. Dann gibt es keine Brücke über `mail_suchen` und Apple Mail. Der Connector legt Entwürfe direkt im Ordner Entwürfe des Exchange-Kontos an, dort sieht der Nutzer sie in Outlook und in Apple Mail. Er prüft und sendet selbst.
+Gilt, wenn die Werkzeuge des Servers `apple` fehlen, etwa weil die Organisation lokale MCP-Server sperrt: `ToolSearch` mit `mail_entwurf` findet nichts. Dann gibt es keine Brücke über `mail_suchen` und Apple Mail. Der Connector legt Entwürfe direkt im Ordner Entwürfe des Exchange-Kontos an, dort sieht der Nutzer sie in Outlook und in Apple Mail. Er prüft und sendet selbst. Fragt die App vor dem Entwurf nach einer Freigabe (etwa weil die Organisation Immer erlauben für Schreibwerkzeuge nicht zulässt), ist das die Freigabe: nicht zusätzlich im Chat fragen.
 
 **Werkzeuge** zusätzlich zu denen oben gebündelt laden: `outlook_create_draft`, `outlook_create_reply_draft`, `outlook_create_reply_all_draft`, `outlook_update_draft`.
 
