@@ -416,9 +416,13 @@ class MitMail(unittest.TestCase):
         mail.mail_start = lambda: "Mo 28 Sep 10:00:00 2026"
         self.aufrufe = []
         self.gesendet = "true"
-        # Antwort von Mail nach draft: id, Länge, Absender, An, Cc, Bcc
+        # Antwort von Mail nach draft: id, Länge, Absender, An, Cc, Bcc. Länge 0 heißt: Mail gibt den Inhalt nicht heraus
         self.neu = ["12", "0", "Max Muster <max@example.org>", "nils@example.org", "", ""]
+        self.anfang = "Hi Nils,\n\nPasst Samstag?"  # Textanfang laut Mail, wenn die Länge nicht 0 ist
         self.signatur = ["frei", ""]  # Ergebnis von set_sig: Status und Name laut Mail
+        self.einfuegen = "ok"  # Ergebnis von insert_text, bei Antworten und neuen Mails
+        # Nur neue Mails: Ergebnis von paste_file, Textanfang und Beschriftungen aus dem Fenster
+        self.datei, self.fenster, self.namen = "ok", "\nHi Nils,\nPasst Samstag?\nMax Muster", ""
         mail.run_as = self.fake_run_as
         mail.find_sent = lambda subject, fp, ende: "gefunden"
         mail.find_autosaves = lambda subject, fp, since: []
@@ -436,7 +440,10 @@ class MitMail(unittest.TestCase):
         if "delete d" in script:
             return "ok\n" + args[1]
         if "make new outgoing message" in script:
-            return mail.FSEP.join(self.neu + self.signatur)
+            # wie das Skript: id, Länge, Anfang, Absender, An, Cc, Bcc, Signatur, Einfügen, Datei, Fenster, Namen
+            id_, laenge, *rest = self.neu
+            return mail.FSEP.join([id_, laenge, "" if laenge == "0" else self.anfang, *rest,
+                                   *(self.signatur + [""])[:2], self.einfuegen, self.datei, self.fenster, self.namen])
         if "get outgoing messages" in script:
             return self.entwuerfe
         if "reply m with opening window" in script:  # id, Betreff, An, Cc, Bcc, Signatur, Ergebnis des Einfügens
@@ -608,11 +615,134 @@ class MitMail(unittest.TestCase):
         self.assertIn("(nicht vom Kit)", out)
         self.assertEqual(set(mail.load_state()), {"7"})
 
-    def test_leerer_neuer_entwurf_endet_mit_code_4(self):
+    def neue_mail(self, text="Hi Nils,\n\nPasst Samstag?", **kw):
+        """draft für eine neue Mail, zurück kommen Exit-Code (0 ohne Abbruch), Ausgabe und Warnungen."""
+        out, err = io.StringIO(), io.StringIO()
+        ns = {**dict(text_file=self.textdatei(text), reply_to=None, all=False, profile=None, to=["nils@example.org"],
+                     cc=None, subject="Wochenende", attach=None), **kw}
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                mail.cmd_draft({**KONTEN, "anhang_ordner": [self.tmp.name]}, argparse.Namespace(**ns))
+                code = 0
+            except SystemExit as e:
+                code = e.code
+        return code, out.getvalue(), err.getvalue()
+
+    def test_neue_mail_kommt_ohne_content_ins_fenster(self):
+        """Befund 14.12.2026: Text als content und Anhänge über make new attachment packt Mail in blockquote type="cite".
+        Das Fenster entsteht darum ohne Text. Nach der Signatur kommt die Schreibmarke an den Anfang (Cmd+Pfeil hoch),
+        sonst landet der Text mal unter der Signatur, dann der Text, dann die Anhänge als Dateien."""
+        self.assertEqual(self.neue_mail()[0], 0)
+        script, args = next((s, a) for s, a in self.aufrufe if "make new outgoing message" in s)
+        for verboten in ("content:", "set content of", "make new attachment"):
+            self.assertNotIn(verboten, script)
+        self.assertIn("key code 126 using {command down}", script)
+        reihenfolge = ["make new outgoing message", "my set_sig(d, soll)", "my focus_body(subjIst)",
+                       "my insert_text(txt, subjIst, mindest)", "my paste_file(item i of argv, subjIst)",
+                       "my fenster_text(subjIst)", "set c to content of d"]
+        stellen = [script.index(teil) for teil in reihenfolge]
+        self.assertEqual(stellen, sorted(stellen))
+        self.assertEqual(args[7], str(mail.mindest_zeichen("Hi Nils,\n\nPasst Samstag?")))
+        self.assertEqual(args[8], "nils@example.org")
+        self.assertIn("set i to 9", script)
+
+    def test_neue_mail_mit_text_im_fenster(self):
+        """Belegt ist der Text, wenn das Fenster mit ihm beginnt. Leerraum, geteilte Links und zerlegte Umlaute stören
+        nicht. Ob Mail den Inhalt herausgibt, merkt sich der Eintrag für send und discard."""
+        for laenge, lesbar in (("30", True), ("0", False)):
+            with self.subTest(laenge=laenge):
+                self.neu[1], self.einfuegen = laenge, "ok ungeprueft"
+                code, out, _ = self.neue_mail()
+                self.assertEqual(code, 0)
+                self.assertIn("Text eingefügt, der Anfang steht oben im Fenster.", out)
+                e = mail.load_state()["12"]
+                self.assertTrue(e["eingefuegt"])
+                self.assertEqual(e["lesbar"], lesbar)
+                self.assertFalse((Path(self.tmp.name) / "entwurf.txt").exists())
+        self.assertEqual(mail.einfuege_problem("ok", "\nGrüße (\nhttps://example.org\n) bis\nFirma",
+                                               "Grüße (https://example.org) bis\n"), "")
+
+    def test_neue_mail_mit_anhang(self):
+        """Anhänge gelten nur als eingefügt, wenn das Einsetzen klappte und ihr Name im Fenster steht. Sonst Code 3, und
+        send verweigert den Entwurf: Eine Mail ohne den versprochenen Anhang soll nicht als fertig gelten."""
+        pdf = Path(self.tmp.name).resolve() / "Plan 2026.pdf"
+        pdf.write_text("x", encoding="utf-8")
+        self.namen = "\nPlan 2026.pdf\nPDF-Dokument"
+        code, out, _ = self.neue_mail(attach=[str(pdf)])
+        self.assertEqual(code, 0)
+        self.assertIn("Anhänge im Fenster: Plan 2026.pdf.", out)
+        self.assertEqual(self.aufrufe[-1][1][-1], str(pdf))
+        for datei, namen, meldung in (("ok", "", "Im Fenster nicht zu finden: Plan 2026.pdf."),
+                                      ("fehler Fenster nicht mehr vorne", "", "(Fenster nicht mehr vorne)"),
+                                      ("", "", "Einfügen fehlgeschlagen.")):
+            with self.subTest(datei=datei):
+                self.datei, self.namen = datei, namen
+                code, _, err = self.neue_mail(attach=[str(pdf)])
+                self.assertEqual(code, mail.EXIT_NOT_INSERTED)
+                self.assertIn("WARNUNG: Anhang nicht nachweisbar eingefügt. ", err)
+                self.assertIn(meldung, err)
+                self.assertFalse(mail.load_state()["12"]["eingefuegt"])
+
+    def test_neue_mail_ohne_text_endet_mit_code_3(self):
+        """Ein leerer oder fremder Entwurf gilt nie als in Ordnung: Code 3, der Text bleibt, send verweigert ihn. Einen
+        Rückfall auf content gibt es nicht, Mail wird genau einmal gefragt."""
+        for einfuegen, fenster, meldung in (
+                ("fenster", "", "Das Fenster kam nicht nach vorne."),
+                ("fokus AXTextField", "", "Die Schreibmarke stand nicht im Nachrichtentext. (AXTextField)"),
+                ("freigabe Fehler -1719", "", "Keine Bedienungshilfen-Freigabe."),
+                ("leer 3 3", "", "zu wenige Zeichen an"),
+                ("fehler Fenster nicht mehr vorne", "", "Einfügen fehlgeschlagen."),
+                ("", "", "Unbekannter Fehler."),
+                ("ok ungeprueft", "", "Ob er ankam, ist offen"),
+                ("ok", "\n￼\n", "Ob er ankam, ist offen"),
+                ("ok", "\nMax Muster", "Im Fenster steht oben ein anderer Text"),
+                ("ok", "\nMax Muster\nHi Nils,\nPasst Samstag?", "Im Fenster steht oben ein anderer Text"),
+                ("ok", "\nHi Nils,", "Im Fenster steht oben ein anderer Text")):
+            with self.subTest(einfuegen=einfuegen, fenster=fenster):
+                self.aufrufe.clear()
+                self.einfuegen, self.fenster = einfuegen, fenster
+                code, out, err = self.neue_mail()
+                self.assertEqual(code, mail.EXIT_NOT_INSERTED)
+                self.assertIn("WARNUNG: Text nicht nachweisbar eingefügt. ", err)
+                self.assertIn(meldung, err)
+                self.assertNotIn("Text eingefügt", out)
+                self.assertTrue((Path(self.tmp.name) / "entwurf.txt").exists())
+                self.assertEqual(sum("make new outgoing message" in s for s, _ in self.aufrufe), 1)
+                self.assertFalse(mail.load_state()["12"]["eingefuegt"])
+                self.entwurf(id_="12", laenge="0", text="")
+                with self.assertRaises(SystemExit) as cm:
+                    self.lauf(mail.cmd_send, id=12, yes=True)
+                self.assertIn("Den Text dieses Entwurfs hat das Kit nicht eingefügt", str(cm.exception.code))
+                self.assertFalse(any("set ok to send" in s for s, _ in self.aufrufe))
+
+    def test_code_3_nennt_auch_den_falschen_absender(self):
+        """Fehlen Text und Absender, gilt Code 3, die Warnung zum Absender fällt nicht weg."""
+        self.einfuegen, self.neu[2] = "fenster", "Max Muster <max@arbeit.example.com>"
+        code, _, err = self.neue_mail()
+        self.assertEqual(code, mail.EXIT_NOT_INSERTED)
+        self.assertIn("Mail hat den Absender nicht übernommen", err)
+
+    def test_entwurf_ohne_lesbaren_inhalt(self):
+        """Gibt Mail den Inhalt einer neuen Mail nicht heraus, sendet send mit Hinweis. discard erkennt eigene Änderungen
+        dann nicht und verwirft wie bei Antworten nur mit --ausfuehren, bei fremdem Inhalt auch damit nicht."""
+        self.entwurf(laenge="0", text="")
+        self.eintrag(lesbar=False)
+        self.assertIn("Vorschau, nichts verworfen: Entwurf 7 (Wochenende)",
+                      self.lauf(mail.cmd_discard, id=7, ausfuehren=False))
+        self.assertFalse(any("delete d" in s for s, _ in self.aufrufe))
+        self.assertIn("Entwurf 7 verworfen", self.lauf(mail.cmd_discard, id=7, ausfuehren=True))
+        self.eintrag(lesbar=False)
+        out = self.lauf(mail.cmd_send, id=7, yes=True)
+        self.assertIn("Gesendet: 7 | Wochenende", out)
+        self.assertIn("(Text eingefügt, Inhalt nicht lesbar)", out)
+        self.assertNotIn("Textanfang im Fenster geändert", out)
+        self.aufrufe.clear()
+        self.eintrag(lesbar=False)
+        self.entwurf(text="Mein eigener Nachtrag")
         with self.assertRaises(SystemExit) as cm:
-            self.lauf(mail.cmd_draft, cfg=KONTEN, text_file=self.textdatei("Hallo"), reply_to=None, all=False,
-                      profile=None, to=["nils@example.org"], cc=None, subject="Test", attach=None)
-        self.assertEqual(cm.exception.code, mail.EXIT_EMPTY)
+            self.lauf(mail.cmd_discard, id=7, ausfuehren=True)
+        self.assertIn("im Fenster geändert", str(cm.exception.code))
+        self.assertFalse(any("delete d" in s for s, _ in self.aufrufe))
 
     def test_suche_sortiert_vor_dem_kuerzen(self):
         self.treffer = (rec("1", "2026-09-20 08:00", "A", "alt", "gelesen") + rec("3", "2026-09-28 09:00", "C", "neu",
@@ -981,15 +1111,15 @@ class MitMail(unittest.TestCase):
 
     def test_draft_setzt_die_signatur_des_profils(self):
         """Befund 09.12.2026: Ein privater Entwurf trug die Arbeitssignatur, weil Mail die Signatur beim Erzeugen des
-        Fensters wählt und der Absender keinen Wechsel auslöst. Mit signatur_name setzt draft sie selbst, vor den
+        Fensters wählt und der Absender keinen Wechsel auslöst. Mit signatur_name setzt draft sie selbst, vor Text und
         Anhängen, und nennt sie in der Ausgabe."""
         out = self.mit_signatur("Privat", ["ok", "Privat"])
         self.assertIn("Signatur: Privat (laut Mail)", out)
         script, args = next((s, a) for s, a in self.aufrufe if "make new outgoing message" in s)
         self.assertEqual(args[6], "Privat")
-        self.assertIn("set i to 8", script)  # Empfänger und Anhänge beginnen hinter der Signatur
+        self.assertIn("set i to 9", script)  # Empfänger und Anhänge beginnen hinter Signatur und Mindestzahl
         self.assertLess(script.index("make new outgoing message"), script.index("my set_sig(d, soll)"))
-        self.assertLess(script.index("my set_sig(d, soll)"), script.index("make new attachment"))
+        self.assertLess(script.index("my set_sig(d, soll)"), script.index("my paste_file(item i of argv, subjIst)"))
         self.assertIn(f"delay {mail.SIG_WARTEN}", script)
         self.assertFalse((Path(self.tmp.name) / "entwurf.txt").exists())
         self.aufrufe.clear()
@@ -1400,7 +1530,9 @@ SKRIPTE = (
     ("Antwort", "reply m with opening window",
      mail.FSEP.join(["13", "Re: X", "a@example.org", "c@example.org", "", "frei", "", "ok"])),
     ("Konto der Mail", "return name of account of mailbox of m", "Privat"),
-    ("draft", "make new outgoing message", mail.FSEP.join(["12", "30", ABSENDER_PROBE, "a@example.org", "", ""])),
+    ("draft", "make new outgoing message",
+     mail.FSEP.join(["12", "30", TEXT_PROBE, ABSENDER_PROBE, "a@example.org", "", "", "frei", "", "ok", "ok",
+                     TEXT_PROBE, ""])),
     ("discard", "delete d", None),
     ("Kopie löschen", "then delete m", ""),
     ("Kopie suchen", "drafts mailbox", mail.SENT_SEP + "15\n" + TEXT_PROBE),

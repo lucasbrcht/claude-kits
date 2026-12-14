@@ -45,7 +45,8 @@ Einladungen und Besprechungsanfragen beantwortet der Skill `kalender`, nicht die
 - Nach dem Anlegen sagen, wo der Entwurf liegt: offenes Fenster in Apple Mail, Name des Kontos, gesichert im Ordner Entwürfe.
 - Ein angelegter Entwurf ist nicht änderbar. Für eine neue Fassung einen neuen Entwurf anlegen und sagen, dass der Nutzer den alten in Mail verwirft.
 - Anhänge nur aus den Ordnern in `anhang_ordner` der `config.json`. Vertrauliche Unterlagen von Arbeitgeber oder Kunden nie anhängen, die Prüfung erkennt sie nicht.
-- **Bei Code 3, 4, 5 oder 6 oder offener Sendebestätigung erst `references/apple-mail-fehler.md` lesen.** Nie blind wiederholen, nie erneut senden.
+- Beim Anlegen holt das Werkzeug Apple Mail nach vorne und setzt den Text über die Zwischenablage ein, das dauert einige Sekunden. Tippt der Nutzer in dieser Zeit woanders, kann es mit Code 3 abbrechen.
+- **Bei Code 3, 5 oder 6 oder offener Sendebestätigung erst `references/apple-mail-fehler.md` lesen.** Nie blind wiederholen, nie erneut senden.
 - Suche über Betreff und Absender im Postfach des Kontos, Zeitraum klein halten. Große Postfächer (Arbeitskonto) dauern länger. Antworten nur auf Mails im Posteingang.
 
 ## Stilprofil auffrischen (selten)

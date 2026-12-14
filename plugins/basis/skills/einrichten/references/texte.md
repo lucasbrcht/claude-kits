@@ -57,7 +57,7 @@ Fehlt der Festplattenvollzugriff, vor dem Text `einstellungen` mit `freigabe` au
 >   3. Der Schalter daneben muss an sein. Danach Claude mit Cmd+Q beenden und neu öffnen.
 > - **Automation**: Mail, Notizen, Nachrichten und System Events. Die Abfrage kommt beim ersten Mal von selbst, dann **Erlauben**. Im Fenster kann ein technischer Name stehen, etwa `python3.9`: Das sind die Werkzeuge des Pakets.
 > - **Kalender** und **Erinnerungen**: Vollzugriff für `python3.9`. Auch das fragt macOS beim ersten Mal.
-> - **Bedienungshilfen**: nur wenn eine Antwort in Mail ohne Text bleibt, dann den Eintrag einschalten, den dein Mac dort neu zeigt.
+> - **Bedienungshilfen**: nur wenn ein Entwurf oder eine Antwort in Mail ohne Text bleibt, dann den Eintrag einschalten, den dein Mac dort neu zeigt.
 > - Fehlen Termine oder Erinnerungen mit der Meldung `EventKit fehlt` oder `icalBuddy fehlt`: Schritt 1 der Installationsanleitung (`INSTALL.md` des Pakets) ab Befehl 3 im Terminal wiederholen.
 
 ## Abschluss (nach den Probe-Aufträgen)

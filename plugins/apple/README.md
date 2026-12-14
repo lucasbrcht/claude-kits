@@ -59,7 +59,7 @@ Der Kurzbefehl entsteht im Code-Tab mit `kurzbefehl.py`: Es kopiert `ausgang.py`
 
 - macOS mit Apple Mail (Kontonamen wie in der Seitenleiste), Kalender, Notizen, Erinnerungen, Kontakte und `brew install ical-buddy`. Für `pdf_aus_html` macOS ab 13.3 und `swiftc` aus den Command Line Tools.
 - python3 (System-Python ab 3.9), der Server startet mit `/Library/Developer/CommandLineTools/usr/bin/python3`. Für Kalender und Erinnerungen eine `.venv` mit EventKit im Datenordner: `/opt/homebrew/opt/python@3.12/bin/python3.12 -m venv "$HOME/Library/Application Support/Claude Kits/apple/.venv"` und danach `"$HOME/Library/Application Support/Claude Kits/apple/.venv/bin/pip" install pyobjc-framework-EventKit`. Die Skripte starten mit `python3` und wechseln selbst in die `.venv`. Entfernt Homebrew diese Python-Version, die `.venv` neu anlegen.
-- Systemeinstellungen > Datenschutz & Sicherheit: Automation (Mail, System Events, Notizen), Bedienungshilfen für Antworten in Mail, Kalender und Erinnerungen auf Vollzugriff, Festplattenvollzugriff für `python3.9` der Command Line Tools (Kontakte). Beim ersten Lauf kommen die Abfragen von selbst.
+- Systemeinstellungen > Datenschutz & Sicherheit: Automation (Mail, System Events, Notizen), Bedienungshilfen für Entwürfe und Antworten in Mail, Kalender und Erinnerungen auf Vollzugriff, Festplattenvollzugriff für `python3.9` der Command Line Tools (Kontakte). Beim ersten Lauf kommen die Abfragen von selbst.
 
 ## Datenordner
 
@@ -127,7 +127,7 @@ python3 ausgang.py stand --ordner ~/Claude/_ausgang --listen Aufgaben   # nur er
 python3 kurzbefehl.py --ordner ~/Claude/_ausgang --ziel ~/Claude/Kurzbefehle   # Kurzbefehl bauen und signieren
 ```
 
-Jeder Befehl kennt `--help`. Exit-Codes: 0 ok (auch Vorschau), 1 Fehler und nichts geändert, 2 Aufruf falsch oder mehrdeutig, bei `mail.py` dazu 3 Antwort offen, aber Text nicht eingefügt, 4 neuer Entwurf leer, 5 neuer Entwurf mit anderem Absender als in `config.json`, 6 Signatur nicht wie `signatur_name`. Jeder Abbruch landet ohne Inhalt im Fehlerprotokoll des Pakets (`kit_basis.starten`).
+Jeder Befehl kennt `--help`. Exit-Codes: 0 ok (auch Vorschau), 1 Fehler und nichts geändert, 2 Aufruf falsch oder mehrdeutig, bei `mail.py` dazu 3 Entwurf oder Antwort offen, aber Text nicht eingefügt, 5 neuer Entwurf mit anderem Absender als in `config.json`, 6 Signatur nicht wie `signatur_name`. Jeder Abbruch landet ohne Inhalt im Fehlerprotokoll des Pakets (`kit_basis.starten`).
 
 ## Schutz
 
@@ -140,7 +140,7 @@ Jeder Befehl kennt `--help`. Exit-Codes: 0 ok (auch Vorschau), 1 Fehler und nich
 
 ## Verhalten, das man kennen sollte
 
-- Eine neue Mail wird komplett gebaut und sichtbar in Mail geöffnet, Mail hängt die Signatur an. Antworten sind echte Antworten mit Verlauf, der Text kommt über die Zwischenablage (gesichert und wiederhergestellt), danach zählt das Skript nach. `send` prüft bis zu 30 Sekunden im Postfach Gesendet: Ist offen, ob die Mail raus ist, nicht erneut senden.
+- Neue Mails und Antworten öffnen sich sichtbar in Mail, Antworten als echte Antworten mit Verlauf. Der Text kommt in beiden Fällen über die Zwischenablage (gesichert und wiederhergestellt), danach prüft das Skript, ob er ankam. Bei neuen Mails kommen erst Empfänger und Signatur, dann der Text, dann die Anhänge als Dateien, ebenfalls über die Zwischenablage. Das Skript liest danach Textanfang und Namen der Anhänge aus dem Fenster, ohne diesen Beleg endet es mit Code 3. Als Eigenschaft `content` übergeben, landete der Text in `<blockquote type="cite">`, ebenso ein per AppleScript angelegter Anhang, der den Text dazu mit fester Schrift neu schriebe. Beides zeigt das Fenster nicht, nur das HTML des gesicherten Entwurfs. `send` prüft bis zu 30 Sekunden im Postfach Gesendet: Ist offen, ob die Mail raus ist, nicht erneut senden.
 - `search` sucht über Betreff und Absender, nicht im Mailtext. Dafür den Connector nehmen und mit `finden` zurück nach Apple Mail.
 - Ganztägig zählt `add_event.py` das Ende inklusiv (letzter Tag). Mehrere Termine zum selben Titel gehen in einen Aufruf, passt einer nicht, ändert sich keiner. Uhrzeiten, die es wegen der Zeitumstellung zweimal oder gar nicht gibt, brechen schon in der Vorschau ab.
 - `notiz.py`: HTML geht unverändert durch, Verweise, die Notes nachladen könnte, lehnt es ab. In einem geteilten Ordner nur Vorschau ohne `--ausfuehren`. `read`, `replace` und `append` nehmen eine Notiz nur bei eindeutigem Titel, `replace` setzt den ganzen Inhalt neu, Grundlage ist `read --html`, `append` setzt unten oder unter dem Titel an. Beide brauchen `--stand` aus `read`, lehnen Notizen mit Anhängen ab und lesen danach den Text zurück (Nachkontrolle), `replace` lehnt eine Fassung ohne die alten Links ab, außer mit `--links-entfernen`. Eine gekürzt gelesene Notiz nie ersetzen. `list`, `search` und die Titelsuche holen je Ordner alle Namen, Daten und Texte in einem Zug, überspringen nicht Lesbares mit Hinweis und hören nach 60 Sekunden auf.

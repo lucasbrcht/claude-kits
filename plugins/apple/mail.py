@@ -12,8 +12,8 @@ Befehle:
   draft    Entwurf sichtbar in Mail anlegen (nicht senden), mit --reply-to als echte Antwort
   drafts   offene Entwürfe auflisten
   send     einen vom Kit angelegten Entwurf senden (braucht --yes, fragt in Claude Code immer nach)
-  discard  einen vom Kit angelegten Entwurf verwerfen: neue Mails direkt, Antworten nur mit --ausfuehren (fragt
-           in Claude Code nach, weil das Kit den Text einer Antwort nicht lesen kann)
+  discard  einen vom Kit angelegten Entwurf verwerfen: direkt, solange der eigene Text lesbar und unverändert ist,
+           Antworten und Entwürfe ohne lesbaren Inhalt nur mit --ausfuehren (fragt in Claude Code nach)
   signatur die Arbeitssignatur als Fassung für Apple Mail zeigen, mit --kopieren in die Zwischenablage,
            mit --lang samt Footer
 
@@ -27,10 +27,20 @@ Gelernte Fallstricke, die hier eingebaut sind:
 - Treffer eines "whose"-Filters immer mit "get" in eine Liste auflösen, sonst
   wertet AppleScript den Filter bei jedem Zugriff neu aus (Minuten statt Sekunden).
 - Der Inhalt eines offenen Entwurfs lässt sich nachträglich nicht setzen
-  (Fehler -10006). Neue Mails werden darum vorab fertig gebaut, in eine Datei
-  geschrieben und beim Anlegen geladen. Für Änderungen: verwerfen und neu anlegen.
-- Nach dem Anlegen einer neuen Mail wird die Länge des Inhalts geprüft. Ein
-  Entwurf mit leerem Text ist ein Fehler, kein Erfolg.
+  (Fehler -10006). Für Änderungen: verwerfen und neu anlegen.
+- Text als content beim Anlegen einer neuen Mail packt Mail in blockquote
+  type="cite", im Fenster unsichtbar, beim Empfänger ein Zitat. make new attachment
+  packt auch den Anhang dort hinein und schreibt vorhandenen Text mit fester Schrift neu
+  (Befund und Testlauf 14.12.2026). draft öffnet neue Mails darum ohne Text, setzt
+  Empfänger und Signatur und fügt dann den Text ein wie bei Antworten (insert_text) und
+  die Anhänge als Dateien (paste_file). Die Schreibmarke steht dabei mal im Feld An, mal
+  hinter der Signatur, focus_body setzt sie vorher an den Anfang des Textes.
+  Scheitert das, endet draft mit Code 3, nie mit content als Ausweg. Prüfen lassen
+  sich beide Fehler nur am HTML des gesicherten Entwurfs, nicht am Fenster.
+- Nach dem Einfügen meldet Mail für den Inhalt einer neuen Mail 0 Zeichen, und die
+  Bedienungshilfen zählen keine. draft liest deshalb den Textanfang und die Namen der
+  Anhänge aus dem Fenster (einfuege_problem, anhang_problem). Steht der eigene Text nicht
+  ganz oben oder fehlt ein Anhang, ist das ein Fehler, und send verweigert den Entwurf.
 - "whose"-Filter auf dem Entwürfe-Postfach von Exchange-Konten liefern Fehler
   -1728. Offene Entwürfe werden deshalb als "outgoing messages" angesprochen.
 - Antworten laufen über den Mail-Befehl "reply" mit Fenster. Nur so stimmen
@@ -71,7 +81,8 @@ Gelernte Fallstricke, die hier eingebaut sind:
   in DRAFT_STATE mit gleichem Betreff aus demselben Mail-Lauf). Eigene offene
   Entwurfsfenster bleiben unberührt. discard verwirft neue
   Mails ohne Rückfrage, wenn die ersten 300 Zeichen des eigenen Textes unverändert
-  sind (TEXT_PRUEFUNG). Antworten nur mit --ausfuehren: ihren Text liest AppleScript nicht.
+  sind (TEXT_PRUEFUNG). Antworten und neue Mails, deren Inhalt Mail nicht herausgibt, nur
+  mit --ausfuehren: Ob etwas ergänzt wurde, ist dort nicht zu erkennen.
 - inbox und sent mailbox sind Sammelpostfächer über alle Konten, auch das große
   Exchange-Postfach. search sucht deshalb in den Postfächern der Konten darunter
   (account_boxes). Liefert Mail sie nicht einzeln, sucht es wie früher im
@@ -154,10 +165,10 @@ MAX_TREFFER = 250  # Obergrenze je Suche, bevor sortiert und auf --limit gekürz
 NUR_ZIFFERN = re.compile(r"[0-9]+")
 ISO_ZEIT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}")  # wie iso() in AS_COMMON
 
-# Exit-Codes: 1 nicht gesendet oder Fehler, 2 Aufruf falsch (argparse), 3 Antwort offen, Text nicht eingefügt,
-# 4 neuer Entwurf leer, 5 neuer Entwurf mit anderem Absender als in config.json, 6 Signatur nicht wie signatur_name
+# Exit-Codes: 1 nicht gesendet oder Fehler, 2 Aufruf falsch (argparse), 3 Entwurf oder Antwort offen, Text nicht
+# eingefügt, 5 neuer Entwurf mit anderem Absender als in config.json, 6 Signatur nicht wie signatur_name. 4 (neuer Entwurf
+# leer) gibt es seit 8.3.2 nicht mehr, das ist jetzt 3.
 EXIT_NOT_INSERTED = 3
-EXIT_EMPTY = 4
 EXIT_ABSENDER = 5
 EXIT_SIGNATUR = 6
 
@@ -578,7 +589,7 @@ on clip_restore(saved)
 end clip_restore
 '''
 
-# Text in das Antwortfenster einfügen. Ergebnis: ok, ok ungeprueft, leer <vorher> <nachher>, fenster, freigabe ...,
+# Text in das Fenster einer Antwort oder neuen Mail einfügen. Ergebnis: ok, ok ungeprueft, leer <vorher> <nachher>, fenster, freigabe ...,
 # fokus ..., fehler ...
 # Die Zwischenablage wird vor der Fokusprüfung gesichert, damit zwischen Prüfung und Tastendruck nichts Langsames liegt.
 # Danach zählt chars_in_focus die Zeichen im Nachrichtentext: Steigt die Zahl um weniger als mindest, kam der Text nicht
@@ -642,6 +653,146 @@ on insert_text(txt, subj, mindest)
   end if
   return res
 end insert_text
+'''
+
+# Fenster einer neuen Mail, braucht AS_CLIPBOARD und AS_INSERT (Testlauf 14.12.2026):
+# - focus_body: Die Schreibmarke steht mal im Feld An, mal im Text hinter der Signatur. Es setzt sie in den
+#   Nachrichtentext (AXWebArea) und mit Cmd+Pfeil hoch an dessen Anfang. Ob das Fenster passt, prüft danach insert_text.
+# - paste_file: Anhang als Datei an der Schreibmarke einsetzen (Cmd+V), hinter dem Text und vor der Signatur. Ein Anhang
+#   über make new attachment landet im Zitat, auch in einer leeren Mail. Zurück kommt ok oder fehler <Grund>.
+# - fenster_text: Textanfang aus dem Fenster. Weder content noch AXNumberOfCharacters liefern bei neuen Mails etwas.
+# - fenster_namen: Beschriftungen im Nachrichtentext ohne den Text selbst, darin stehen die Namen der Anhänge.
+AS_FOKUS = '''
+on find_web(el, tiefe)
+  tell application "System Events"
+    repeat with u in (get UI elements of el)
+      set r to ""
+      try
+        set r to role of u
+      end try
+      if r is "AXWebArea" then return contents of u
+      if tiefe > 0 and r is not "AXWebArea" then
+        set w to my find_web(contents of u, tiefe - 1)
+        if w is not missing value then return w
+      end if
+    end repeat
+  end tell
+  return missing value
+end find_web
+
+on focus_body(subj)
+  tell application "Mail" to activate
+  repeat 40 times
+    if my focus_ok(subj) then exit repeat
+    delay 0.2
+  end repeat
+  repeat 10 times
+    if not my focus_ok(subj) then return
+    if my body_focused() then
+      tell application "System Events" to key code 126 using {command down}
+      delay 0.3
+      return
+    end if
+    try
+      tell application "System Events" to tell process "Mail"
+        set w to my find_web(value of attribute "AXFocusedWindow", 6)
+        if w is not missing value then set value of attribute "AXFocused" of w to true
+      end tell
+    end try
+    delay 0.3
+  end repeat
+end focus_body
+
+on body_focused()
+  try
+    tell application "System Events" to tell process "Mail"
+      return (value of attribute "AXRole" of (value of attribute "AXFocusedUIElement")) is "AXWebArea"
+    end tell
+  on error
+    return false
+  end try
+end body_focused
+
+on paste_file(p, subj)
+  set saved to my clip_save()
+  set res to "ok"
+  try
+    set pb to current application's NSPasteboard's generalPasteboard()
+    pb's clearContents()
+    pb's writeObjects:{current application's NSURL's fileURLWithPath:p}
+    if not (my focus_ok(subj) and my body_focused()) then error "Fenster nicht mehr vorne"
+    tell application "System Events" to keystroke "v" using {command down}
+    delay 2
+  on error e
+    set res to "fehler " & e
+  end try
+  my clip_restore(saved)
+  return res
+end paste_file
+
+on web_text(el, tiefe, bisher)
+  tell application "System Events"
+    repeat with u in (get UI elements of el)
+      if (count bisher) > 400 then exit repeat
+      set r to ""
+      try
+        set r to role of u
+      end try
+      if r is "AXStaticText" then
+        try
+          set bisher to bisher & linefeed & (value of u as string)
+        end try
+      else if tiefe > 0 then
+        set bisher to my web_text(contents of u, tiefe - 1, bisher)
+      end if
+    end repeat
+  end tell
+  return bisher
+end web_text
+
+on web_namen(el, tiefe)
+  set out to ""
+  tell application "System Events"
+    repeat with u in (get UI elements of el)
+      set r to ""
+      try
+        set r to role of u
+      end try
+      if r is not "AXStaticText" then
+        repeat with n in {"AXTitle", "AXDescription", "AXValue", "AXHelp"}
+          try
+            set v to value of attribute (contents of n) of u
+            if v is not missing value then set out to out & linefeed & (v as string)
+          end try
+        end repeat
+        if tiefe > 0 then set out to out & my web_namen(contents of u, tiefe - 1)
+      end if
+    end repeat
+  end tell
+  return out
+end web_namen
+
+on fenster_text(subj)
+  if not my focus_ok(subj) then return ""
+  try
+    tell application "System Events" to tell process "Mail" to set w to my find_web(value of attribute "AXFocusedWindow", 6)
+    if w is missing value then return ""
+    return my web_text(w, 10, "")
+  on error
+    return ""
+  end try
+end fenster_text
+
+on fenster_namen(subj)
+  if not my focus_ok(subj) then return ""
+  try
+    tell application "System Events" to tell process "Mail" to set w to my find_web(value of attribute "AXFocusedWindow", 6)
+    if w is missing value then return ""
+    return my web_namen(w, 10)
+  on error
+    return ""
+  end try
+end fenster_namen
 '''
 
 
@@ -1318,6 +1469,40 @@ def signatur_ergebnis(soll: str, status: str, wert: str, profil: str) -> tuple[s
     return f"WARNUNG: Im Entwurf steht die Signatur {wert} statt {name}. {hilfe}", True
 
 
+def kompakt(s: str) -> str:
+    """Text ganz ohne Leerraum und Platzhalter für Anhänge. Die Bedienungshilfen teilen Absätze an Links und
+    Formatierungen, der Leerraum dazwischen sagt deshalb nichts."""
+    return re.sub("[\\s￼​]+", "", unicodedata.normalize("NFC", s))
+
+
+def einfuege_problem(res: str, fenster: str, text: str) -> str:
+    """Warum der Text einer neuen Mail nicht als eingefügt gilt, leer heißt in Ordnung. res ist das Ergebnis von
+    insert_text, fenster der Textanfang aus dem Fenster. Nur wenn das Fenster mit dem eigenen Text beginnt, ist belegt,
+    dass er ankam und über der Signatur steht. Ein leerer oder fremder Entwurf gilt nie als in Ordnung."""
+    kind, _, detail = res.partition(" ")
+    if kind != "ok":
+        return INSERT_PROBLEMS.get(kind, "Unbekannter Fehler.") + (f" ({detail})" if detail else "")
+    ist, soll = kompakt(fenster), kompakt(text)[:80]
+    if not ist:
+        return "Ob er ankam, ist offen: Das Fenster ließ sich nicht lesen."
+    if not ist.startswith(soll):
+        return "Im Fenster steht oben ein anderer Text, etwa die Signatur."
+    return ""
+
+
+def anhang_problem(res: str, namen: str, dateien: list[str]) -> str:
+    """Warum die Anhänge nicht als eingefügt gelten, leer heißt in Ordnung. res ist das Ergebnis von paste_file, namen
+    sind die Beschriftungen im Nachrichtentext."""
+    if not dateien:
+        return ""
+    kind, _, detail = res.partition(" ")
+    if kind != "ok":
+        return "Einfügen fehlgeschlagen." + (f" ({detail})" if detail else "")
+    ist = kompakt(namen)
+    fehlt = [Path(p).name for p in dateien if kompakt(Path(p).stem) not in ist]
+    return f"Im Fenster nicht zu finden: {', '.join(clean(n) for n in fehlt)}." if fehlt else ""
+
+
 def cmd_draft(cfg: dict, a: argparse.Namespace) -> None:
     text = read_text(a)
     if a.reply_to:
@@ -1351,13 +1536,17 @@ def cmd_draft(cfg: dict, a: argparse.Namespace) -> None:
 
     tmp = write_temp(body)
     soll = signatur_soll(prof)
-    # argv: 1 Textdatei, 2 Betreff, 3 Absender, 4 Anzahl To, 5 Anzahl Cc, 6 Anzahl Anhänge, 7 Signatur, dann die Listen
-    argv = [tmp, subject, sender, str(len(to)), str(len(a.cc or [])), str(len(anhaenge)), soll]
+    # argv: 1 Textdatei, 2 Betreff, 3 Absender, 4 Anzahl To, 5 Anzahl Cc, 6 Anzahl Anhänge, 7 Signatur, 8 Mindestzahl neuer
+    # Zeichen, dann die Listen
+    argv = [tmp, subject, sender, str(len(to)), str(len(a.cc or [])), str(len(anhaenge)), soll,
+            str(mindest_zeichen(body))]
     argv += to + list(a.cc or []) + anhaenge
 
-    # Zurück kommen id, Länge des Inhalts, Absender, die Empfänger (An, Cc, Bcc), wie Mail sie jetzt hat, und das
-    # Ergebnis von set_sig. Die Signatur kommt vor die Anhänge, die Mail ans Ende des Textes setzt.
-    script = AS_REIN + AS_SIGNATUR + '''
+    # Das Fenster entsteht ohne content: Mail packte den Text sonst in blockquote type="cite" (Befund 14.12.2026).
+    # Reihenfolge: Empfänger, Signatur, Text über insert_text, dann die Anhänge als Datei über paste_file. Zurück kommen
+    # id, Länge und Anfang des Inhalts, Absender, die Empfänger (An, Cc, Bcc), wie Mail sie jetzt hat, die Ergebnisse von
+    # set_sig, insert_text und paste_file und was im Fenster steht: Textanfang und Beschriftungen.
+    script = AS_USE_OBJC + AS_REIN + AS_CLIPBOARD + AS_INSERT + AS_FOKUS + AS_SIGNATUR + '''
 on run argv
   set p to item 1 of argv
   set subj to item 2 of argv
@@ -1366,10 +1555,11 @@ on run argv
   set nCc to (item 5 of argv) as integer
   set nAt to (item 6 of argv) as integer
   set soll to item 7 of argv
-  set txt to read POSIX file p as «class utf8»
-  set i to 8
+  set mindest to (item 8 of argv) as integer
+  set txt to read (p as POSIX file) as «class utf8»
+  set i to 9
   tell application "Mail"
-    set d to make new outgoing message with properties {subject:subj, content:txt, sender:snd, visible:true}
+    set d to make new outgoing message with properties {subject:subj, sender:snd, visible:true}
     repeat nTo times
       tell d to make new to recipient at end of to recipients with properties {address:(item i of argv)}
       set i to i + 1
@@ -1379,16 +1569,30 @@ on run argv
       set i to i + 1
     end repeat
     set sigRes to my set_sig(d, soll)
-    repeat nAt times
-      tell d to make new attachment with properties {file name:(POSIX file (item i of argv))} at after the last paragraph
-      set i to i + 1
-    end repeat
-    set c to content of d
+    set subjIst to subject of d
+  end tell
+  my focus_body(subjIst)
+  set res to my insert_text(txt, subjIst, mindest)
+  set dateiRes to "ok"
+  repeat nAt times
+    if res starts with "ok" and dateiRes is "ok" then set dateiRes to my paste_file(item i of argv, subjIst)
+    set i to i + 1
+  end repeat
+  set fenster to ""
+  set namen to ""
+  if res starts with "ok" then
+    set fenster to my fenster_text(subjIst)
+    if nAt > 0 then set namen to my fenster_namen(subjIst)
+  end if
+  tell application "Mail"
+    set c to content of d as string
+    set head to c
+    if (count c) > 400 then set head to text 1 thru 400 of c
     set gotSnd to ""
     try
       set gotSnd to (sender of d) as string
     end try
-    return (id of d as string) & "@F@" & (length of c as string) & "@F@" & my no_sep(gotSnd) & "@F@" & my addr_list(to recipients of d) & "@F@" & my addr_list(cc recipients of d) & "@F@" & my addr_list(bcc recipients of d) & "@F@" & sigRes
+    return (id of d as string) & "@F@" & (length of c as string) & "@F@" & my no_sep(head) & "@F@" & my no_sep(gotSnd) & "@F@" & my addr_list(to recipients of d) & "@F@" & my addr_list(cc recipients of d) & "@F@" & my addr_list(bcc recipients of d) & "@F@" & sigRes & "@F@" & my no_sep(res) & "@F@" & my no_sep(dateiRes) & "@F@" & my no_sep(fenster) & "@F@" & my no_sep(namen)
   end tell
 end run
 '''.replace("@F@", FSEP)
@@ -1396,33 +1600,39 @@ end run
         out = run_as(script, *argv)
     finally:
         os.unlink(tmp)
-    draft_id, got_len, got_sender, an, cc, bcc, sig_status, sig_wert = (out.split(FSEP) + [""] * 7)[:8]
+    draft_id, _laenge, anfang, got_sender, an, cc, bcc, sig_status, sig_wert, res, datei_res, fenster, namen = (
+        out.split(FSEP) + [""] * 12)[:13]
     sig_zeile, sig_warnung = signatur_ergebnis(soll, sig_status, sig_wert, profile_name)
+    lesbar = matches_fingerprint(anfang, fingerprint(text))
+    text_problem = einfuege_problem(res, fenster, text)
+    problem = text_problem or anhang_problem(datei_res, namen, anhaenge)
     state = load_state()
-    state[draft_id] = {"art": "neu", "betreff": subject, "erstellt": time.time(), "eingefuegt": True,
-                       "kennung": fingerprint(text), "kennung_text": fingerprint(text, TEXT_PRUEFUNG),
-                       "mail_start": mail_start(), "profil": profile_name, "absender": absender}
+    state[draft_id] = {"art": "neu", "betreff": subject, "erstellt": time.time(), "eingefuegt": not problem,
+                       "lesbar": lesbar, "kennung": fingerprint(text),
+                       "kennung_text": fingerprint(text, TEXT_PRUEFUNG), "mail_start": mail_start(),
+                       "profil": profile_name, "absender": absender}
     save_state(state)
-    got = int(got_len) if NUR_ZIFFERN.fullmatch(got_len) else 0
     print(f"Entwurf {draft_id} angelegt (Profil: {profile_name}, Absender: {sender}): {empfaenger(an, cc, bcc)} | "
           f"Betreff: {subject}")
-    print(f"Inhalt: {got} Zeichen (erwartet ungefähr {len(body)})")
-    if sig_zeile and not sig_warnung:
-        print(sig_zeile)
-    if got == 0:
-        print("WARNUNG: Der Entwurf ist leer. Verwerfen (discard) und neu anlegen.", file=sys.stderr)
-        sys.exit(EXIT_EMPTY)
-    if adresse(got_sender) != adresse(absender):
+    if sig_zeile:
+        print(sig_zeile, file=sys.stderr if sig_warnung else sys.stdout)
+    falscher_absender = adresse(got_sender) != adresse(absender)
+    if falscher_absender:
         print(f"WARNUNG: Mail hat den Absender nicht übernommen, im Entwurf steht {clean(got_sender) or 'keiner'} statt "
               f"{absender}. In Mail bei Von das Konto wählen, bis dahin verweigert send. Sonst from_address in "
               "config.json mit der Adresse des Kontos in Mail abgleichen.", file=sys.stderr)
+    if problem:
+        print(f"WARNUNG: {'Text' if text_problem else 'Anhang'} nicht nachweisbar eingefügt. {problem}", file=sys.stderr)
+        print("Das Entwurfsfenster ist offen, send verweigert diesen Entwurf. Im Fenster prüfen, Fehlendes selbst "
+              "einfügen und in Mail senden, oder das Fenster in Mail schließen und den Entwurf verwerfen.",
+              file=sys.stderr)
+        sys.exit(EXIT_NOT_INSERTED)
+    print("Text eingefügt, der Anfang steht oben im Fenster."
+          + (f" Anhänge im Fenster: {', '.join(clean(Path(p).name) for p in anhaenge)}." if anhaenge else ""))
+    if falscher_absender:
         sys.exit(EXIT_ABSENDER)
     if sig_warnung:
-        print(sig_zeile, file=sys.stderr)
         sys.exit(EXIT_SIGNATUR)
-    if got < len(body) * 0.8:
-        print("WARNUNG: Der Inhalt ist deutlich kürzer als erwartet. Bitte in Mail prüfen.", file=sys.stderr)
-        return
     remove_text_file(a)
 
 
@@ -1446,7 +1656,7 @@ end run
 
 
 INSERT_PROBLEMS = {
-    "fenster": "Das Antwortfenster kam nicht nach vorne.",
+    "fenster": "Das Fenster kam nicht nach vorne.",
     "freigabe": ("Keine Bedienungshilfen-Freigabe. Dauerhaft lösen: der App, die das Kit startet, "
                  "unter Systemeinstellungen > Datenschutz & Sicherheit > Bedienungshilfen den Zugriff erlauben."),
     "fokus": "Die Schreibmarke stand nicht im Nachrichtentext.",
@@ -1628,12 +1838,19 @@ def entwuerfe(out: str) -> tuple[list[Entwurf], int]:
     return [Entwurf(*r) for r in gut], falsch
 
 
+def ist_lesbar(entry: dict) -> bool:
+    """Ob Mail den Inhalt dieses Entwurfs herausgibt. Antworten nie, neue Mails laut draft. Einträge von vor 8.3.2 haben
+    keine Angabe: Ihr Text kam als content ins Fenster und ist lesbar."""
+    return entry.get("art") != "antwort" and bool(entry.get("lesbar", True))
+
+
 def reply_note(entry: dict | None) -> str:
-    if not entry or entry.get("art") != "antwort":
+    if not entry:
         return ""
-    if entry.get("eingefuegt"):
-        return " (Antwort, Text eingefügt, Inhalt nicht lesbar)"
-    return " (Antwort, Text NICHT eingefügt)"
+    art = "Antwort, " if entry.get("art") == "antwort" else ""
+    if not entry.get("eingefuegt"):
+        return f" ({art}Text NICHT eingefügt)"
+    return "" if ist_lesbar(entry) else f" ({art}Text eingefügt, Inhalt nicht lesbar)"
 
 
 def draft_info(r: Entwurf) -> str:
@@ -1753,12 +1970,13 @@ def cmd_send(cfg: dict, a: argparse.Namespace) -> None:
         sys.exit(f"Nicht gesendet: Diesen Entwurf hat das Kit nicht angelegt (oder Mail wurde seither neu "
                  f"gestartet). Eigene Entwürfe in Mail selbst senden: {info}")
     is_reply = entry.get("art") == "antwort"
-    if not is_reply and r.laenge == "0":
+    if not entry.get("eingefuegt"):
+        sys.exit(f"Den Text {'dieser Antwort' if is_reply else 'dieses Entwurfs'} hat das Kit nicht eingefügt. Bitte in "
+                 f"Mail prüfen und dort selbst senden: {info}")
+    if ist_lesbar(entry) and r.laenge == "0":
         sys.exit(f"Entwurf ist leer, wird nicht gesendet: {info}")
-    if is_reply and not entry.get("eingefuegt"):
-        sys.exit(f"Den Text dieser Antwort hat das Kit nicht eingefügt. Bitte in Mail prüfen und dort "
-                 f"selbst senden: {info}")
-    if not is_reply and not matches_fingerprint(r.anfang, entry["kennung"]):
+    # Ohne lesbaren Inhalt (laenge 0) gibt es nichts zu vergleichen, das sagt schon der Zusatz aus reply_note
+    if not is_reply and r.laenge != "0" and not matches_fingerprint(r.anfang, entry["kennung"]):
         info += " (Textanfang im Fenster geändert)"
     # Absender, den draft verlangt hat. Antworten setzt Mail selbst.
     if not is_reply and (not entry.get("absender") or adresse(r.von) != adresse(entry["absender"])):
@@ -1857,13 +2075,16 @@ def cmd_discard(cfg: dict, a: argparse.Namespace) -> None:
     if entry is None:
         sys.exit(f"Entwurf {a.id} hat nicht das Kit angelegt (oder Mail wurde seither neu gestartet). Nicht "
                  "verworfen: eigene Entwürfe nur in Mail selbst schließen.")
-    # Neue Mails ohne Rückfrage, solange der eigene Text unverändert ist (TEXT_PRUEFUNG Zeichen)
+    # Neue Mails ohne Rückfrage, solange der eigene Text unverändert ist (TEXT_PRUEFUNG Zeichen). Gibt Mail den Inhalt
+    # nicht heraus (Antworten, eingefügter Text), ist eine Änderung nicht zu erkennen: nur mit --ausfuehren.
     kennung = entry.get("kennung_text")
-    if entry.get("art") == "neu" and not (kennung and matches_fingerprint(r.anfang, kennung)):
+    unveraendert = entry.get("art") == "neu" and bool(kennung) and matches_fingerprint(r.anfang, kennung)
+    if not unveraendert and (ist_lesbar(entry) or (entry.get("art") == "neu" and r.laenge != "0")):
         sys.exit(f"Nicht verworfen: Der Text von Entwurf {a.id} wurde im Fenster geändert. In Mail selbst "
                  "schließen, damit nichts Eigenes verloren geht.")
-    if entry.get("art") == "antwort" and not getattr(a, "ausfuehren", False):
-        print(f"Vorschau, nichts verworfen: Antwortentwurf {a.id} ({clean(subject)}). Den Text im Antwortfenster kann "
+    if not unveraendert and not getattr(a, "ausfuehren", False):
+        was, wo = ("Antwortentwurf", "Antwortfenster") if entry.get("art") == "antwort" else ("Entwurf", "Fenster")
+        print(f"Vorschau, nichts verworfen: {was} {a.id} ({clean(subject)}). Den Text im {wo} kann "
               f"das Kit nicht lesen, auch nicht, ob du etwas ergänzt hast. Mit mail.py --ausfuehren discard {a.id} "
               "verwerfen, das fragt nach.")
         return
@@ -2098,9 +2319,8 @@ def main() -> None:
   mail.py --attach ~/Downloads/a.pdf draft --profile privat --to a@b.de --subject "Unterlagen" --text-file entwurf.txt
   mail.py signatur --kopieren
 
-Exit-Codes: 0 ok, 1 nicht gesendet oder Fehler, 2 Aufruf falsch, 3 Antwort offen, aber Text nicht
-eingefügt, 4 neuer Entwurf leer, 5 neuer Entwurf mit anderem Absender als in config.json, 6 Signatur nicht wie
-signatur_name im Profil.
+Exit-Codes: 0 ok, 1 nicht gesendet oder Fehler, 2 Aufruf falsch, 3 Entwurf oder Antwort offen, aber Text nicht
+eingefügt, 5 neuer Entwurf mit anderem Absender als in config.json, 6 Signatur nicht wie signatur_name im Profil.
 """,
     )
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -2180,7 +2400,8 @@ signatur_name im Profil.
                         allow_abbrev=False)
     dc.add_argument("id", type=int)
     dc.add_argument("--ausfuehren", action="store_true",
-                    help="auch einen Antwortentwurf verwerfen (sein Text ist nicht lesbar, fragt in Claude Code nach)")
+                    help="auch einen Entwurf verwerfen, dessen Text nicht lesbar ist, etwa eine Antwort (fragt in "
+                         "Claude Code nach)")
     dc.set_defaults(fn=cmd_discard)
 
     sg = sub.add_parser("signatur", help="Arbeitssignatur als Fassung für Apple Mail zeigen, ändert nichts in Mail",

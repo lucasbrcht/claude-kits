@@ -1,5 +1,5 @@
 # Datenblatt Plugin apple
-Stand: 2026-12-10 · Version 8.3.0
+Stand: 2026-12-14 · Version 8.3.2
 
 Was das Plugin tut, welche Daten es berührt, wo sie liegen und wo die Grenzen sind. Einzelheiten zu Gefahren und Gegenmaßnahmen stehen in `SICHERHEIT.md` des Pakets, Aufbau und Einstellungen in `README.md`.
 
@@ -51,7 +51,7 @@ Nichts davon steht im Paket oder im Git.
 ## Voraussetzungen und Rechte
 
 - macOS mit Apple Mail, Kalender, Notizen, Erinnerungen und Kontakten. Der Server läuft mit dem Python der Command Line Tools von Apple (`python3.9`).
-- Automation für Mail, Notizen und System Events, Bedienungshilfen für das Einfügen von Antworten in Mail, Vollzugriff auf Kalender und Erinnerungen. macOS fragt beim ersten Zugriff.
+- Automation für Mail, Notizen und System Events, Bedienungshilfen für das Einfügen des Textes in Entwürfe und Antworten in Mail, Vollzugriff auf Kalender und Erinnerungen. macOS fragt beim ersten Zugriff.
 - Festplattenvollzugriff für `python3.9` der Command Line Tools, nur für Kontakte. Das Recht gilt für jedes Skript, das mit diesem Python läuft, nicht nur für das Plugin.
 - Für Kalender und Erinnerungen eine `.venv` mit `pyobjc-framework-EventKit` aus PyPI, für den Gesamtblick `ical-buddy` aus Homebrew, für PDF `swiftc` der Command Line Tools. Installiert der Nutzer selbst im Terminal.
 

@@ -2,6 +2,16 @@
 
 Je Version, was sich für Nutzer ändert. Behobene Rückmeldungen mit der Nummer des Issues.
 
+## v8.8.1 (14.12.2026)
+
+`apple` 8.3.2, `basis` 8.2.3. Befund aus dem Alltag: Der Text neuer Mails kam beim Empfänger als Zitat an (`>` im Text-Teil), mit Anhang dazu in fester, kleiner Schrift. Im Entwurfsfenster war beides nicht zu sehen.
+
+- **Neue Mails ohne Zitat (apple):** `mail_entwurf` und `mail_entwurf_anhang` übergeben den Text nicht mehr beim Anlegen des Fensters, Apple Mail packte ihn dabei in `blockquote type="cite"`. Das Fenster entsteht leer, der Text kommt danach wie bei Antworten über die Zwischenablage (gesichert und wiederhergestellt) und hat keine eigene Schriftangabe. Antworten ändern sich nicht.
+- **Anhänge (apple):** Sie kommen nach dem Text als Dateien über die Zwischenablage in den Entwurf, zwischen Text und Signatur. Per AppleScript angelegt, landeten auch sie im Zitat und schrieben den Text mit fester Schrift neu.
+- **Prüfung (apple):** Das Werkzeug liest Textanfang und Namen der Anhänge aus dem Fenster. Steht der Text dort nicht ganz oben oder fehlt ein Anhang, endet das Werkzeug mit Code 3, das Fenster bleibt offen und `mail_senden` verweigert den Entwurf. Code 4 (neuer Entwurf leer) entfällt. Gibt Mail den Inhalt nicht heraus, steht das in der Meldung und in `mail_entwuerfe`.
+- **Bedienungshilfen (apple, basis):** Die Freigabe braucht es jetzt auch für neue Mails, nicht nur für Antworten. `INSTALL.md` und der Text der Einrichtung sagen es.
+- **Update:** Claude einmal mit Cmd+Q beenden und neu öffnen. Beim Anlegen eines Entwurfs kommt Mail kurz nach vorne, solange nicht tippen. Bringt die eigene Signatur eine feste Schrift mit, in Mail unter Einstellungen, Signaturen "Immer meiner Standardschrift entsprechen" einschalten.
+
 ## v8.8.0 (10.12.2026)
 
 `office` 8.5.0, `basis` 8.2.2. Befund aus dem Alltag: Nach Ablage, Arbeitskopie oder Übertragen stand nur der Pfad im Chat, den Link musste der Nutzer extra anfordern. Ohne lokalen Server öffnete `zeigen` nichts.
