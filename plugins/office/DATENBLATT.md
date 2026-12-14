@@ -1,11 +1,11 @@
 # Datenblatt Plugin office
-Stand: 2026-12-04 · Version 8.3.0
+Stand: 2026-12-14 · Version 8.6.0
 
 Was das Plugin tut, welche Daten es berührt, wo sie liegen und wo die Grenzen sind. Einzelheiten zu Gefahren und Gegenmaßnahmen stehen in `SICHERHEIT.md` des Pakets, Aufbau und Einstellungen in `README.md`.
 
 ## Zweck
 
-Claude bearbeitet Office-Dateien und andere Dokumente am Mac, ohne das Original anzufassen: Es holt eine Arbeitskopie in eine lokale Ablage, alle Änderungen laufen dort, ins Original geht sie erst auf ausdrückliches "übertragen" und nach einem Dialog am Mac. Mit dem optionalen Motor findet, liest, ändert und prüft Claude PowerPoint-Decks und Excel-Mappen.
+Claude bearbeitet Office-Dateien und andere Dokumente am Mac, ohne das Original anzufassen: Es holt eine Arbeitskopie in eine lokale Ablage, alle Änderungen laufen dort, ins Original geht sie erst auf ausdrückliches "übertragen" und nach einem Dialog am Mac. Mit dem optionalen Motor findet, liest, ändert und prüft Claude PowerPoint-Decks, Excel-Mappen und Word-Dokumente.
 
 ## Datenflüsse
 
@@ -49,5 +49,6 @@ Nichts davon steht im Paket oder im Git.
 ## Grenzen
 
 - Nur macOS. Uploads in Cowork haben kein Original am Mac und lassen sich nicht übertragen.
-- Word-Inhalte ändert das Plugin nicht, nur die Sprache. Neue Dateien entstehen mit den Skills `pptx`, `xlsx` und `docx` von Anthropic.
-- openpyxl speichert nicht jede Mappe verlustfrei (Diagramme, Makros, neuere bedingte Formatierung). Das Werkzeug meldet das und schreibt dann nichts ohne Ja.
+- In Word schützt das Plugin Änderungen des Nutzers je Absatz, nicht je Wort. Neue Dateien entstehen mit den Skills `pptx`, `xlsx` und `docx` von Anthropic.
+- openpyxl speichert nicht jede Mappe verlustfrei (Diagramme, Makros, neuere Dropdowns und bedingte Formatierung). `excel_skript` meldet das und schreibt dann nichts ohne Ja. Werte in bestehenden Zellen setzt `excel_zellen` ohne diesen Verlust.
+- Ohne MCP-Werkzeuge (Organisation sperrt lokale Server, Cloud-Session mit Verbindung zum Mac) laufen dieselben Skripte in der Linux-VM am Mac: ohne `sandbox-exec`, die VM ist die Abschirmung. Statt des Dialogs gilt die Freigabe im Chat. Die Dateien bleiben am Mac, Ergebnisse gehen wie sonst ins Gespräch. Herkunft und Einstellungen liegen dann in `<Ablage>/.office-daten`.

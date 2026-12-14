@@ -26,16 +26,18 @@ import server  # noqa: E402
 # Werkzeuge des Servers office allein, getrennt von der Grenze über apple und chat (Plan 8.0): 3 in der Grundstufe,
 # 7 mit dem Motor (folien_finden, folien_lesen, folien_pruefen, folien_aendern, excel_skript, excel_fertig,
 # office_vorschau), Entscheidung des Betreuers vom 19.11.2026. Seit 8.3 dazu office_einstellungen und
-# office_einstellungen_schreiben: office lässt sich ohne andere Plugins einrichten.
-GRENZE_OFFICE = 12
+# office_einstellungen_schreiben: office lässt sich ohne andere Plugins einrichten. Seit 8.6 dazu excel_zellen: Werte
+# ohne den Verlust, den openpyxl beim Speichern macht, und word_lesen und word_aendern: Schutz der Änderungen von Hand
+# auch in Word, beides auf Auftrag des Betreuers vom 14.12.2026.
+GRENZE_OFFICE = 15
 # Je Skript, was nur ein Werkzeug der Stufe nachfrage übergeben darf
 VERBOTEN_OHNE_NACHFRAGE = {"ablage.py": ("--ausfuehren",), "sprache.py": ("--ausfuehren",),
                            "office.py": ("--ausfuehren",)}
 NACHFRAGE = {"arbeitskopie_uebertragen", "office_einstellungen_schreiben"}
 GRUND = {"arbeitskopie", "arbeitskopie_uebertragen", "sprache", "office_einstellungen", "office_einstellungen_schreiben"}
-MOTOR = {"folien_finden", "folien_lesen", "folien_pruefen", "folien_aendern", "excel_skript", "excel_fertig",
-         "office_vorschau"}
-LESEN = {"folien_finden", "folien_lesen", "folien_pruefen", "office_einstellungen"}
+MOTOR = {"folien_finden", "folien_lesen", "folien_pruefen", "folien_aendern", "excel_zellen", "excel_skript",
+         "excel_fertig", "word_lesen", "word_aendern", "office_vorschau"}
+LESEN = {"word_lesen", "folien_finden", "folien_lesen", "folien_pruefen", "office_einstellungen"}
 
 
 class Aufnahme:
@@ -155,8 +157,13 @@ class Argumente(unittest.TestCase):
             "folien_pruefen": {"datei": "/x/a.pptx", "original": "/x/--ausfuehren.pptx"},
             "folien_aendern": {"bereich": "kunden", "thema": "--ausfuehren", "datei": "a.pptx",
                                "liste": {"aenderungen": []}},
+            "excel_zellen": {"bereich": "kunden", "thema": "--ausfuehren", "datei": "a.xlsx",
+                             "werte": [{"blatt": "B", "zelle": "A1", "wert": "--ausfuehren"}]},
             "excel_skript": {"bereich": "kunden", "thema": "--ausfuehren", "datei": "a.xlsx", "code": "print(1)"},
             "excel_fertig": {"bereich": "kunden", "thema": "--ausfuehren", "datei": "a.xlsx", "nachrechnen": True},
+            "word_lesen": {"datei": "/x/--ausfuehren.docx", "suche": "--ausfuehren"},
+            "word_aendern": {"bereich": "kunden", "thema": "--ausfuehren", "datei": "a.docx",
+                             "aenderungen": [{"absatz": 1, "alt": "a", "neu": "--ausfuehren"}]},
             "office_vorschau": {"bereich": "kunden", "thema": "--ausfuehren", "datei": "--ausfuehren.pptx",
                                 "seiten": "1"},
             "office_einstellungen": {}}
@@ -425,7 +432,9 @@ class MotorArgumente(MotorBasis):
                                                     "datei": "Liste.xlsx"})[0])
         self.assertEqual(self.motor[-1], ("stand.py", ["zuruecknehmen", str(self.ablage / "T" / "Liste.xlsx"),
                                                        "--zustand", str(self.daten / "zwischen" / "zustand")]))
-        for falsch in ({"datei": "Brief.docx"}, {"datei": ""}, {"thema": ""}):
+        self.assertFalse(self.rufe("arbeitskopie", {"aktion": "zuruecknehmen", "bereich": "kunden", "thema": "T",
+                                                    "datei": "Brief.docx"})[0])
+        for falsch in ({"datei": "Brief.pdf"}, {"datei": ""}, {"thema": ""}):
             self.motor.clear()
             args = {"aktion": "zuruecknehmen", "bereich": "kunden", "thema": "T", "datei": "Deck.pptx", **falsch}
             self.assertTrue(self.rufe("arbeitskopie", args)[0], falsch)
@@ -484,6 +493,45 @@ class MotorArgumente(MotorBasis):
         (self.ablage / "T" / "~$Liste.xlsx").write_text("")
         self.assertIn("in Excel offen", self.rufe("excel_skript", {**args, "code": "x"})[1])
         self.assertTrue(self.rufe("excel_skript", {**args, "datei": "Deck.pptx", "code": "x"})[0])
+
+    def test_excel_zellen(self):
+        args = {"bereich": "kunden", "thema": "T", "datei": "Liste.xlsx"}
+        werte = [{"blatt": "Plan", "zelle": "B3", "wert": "Größe"}]
+        self.assertFalse(self.rufe("excel_zellen", {**args, "werte": werte})[0])
+        name, argv = self.motor[-1]
+        self.assertEqual((name, argv[0]), ("excel.py", "zellen"))
+        self.assertEqual(Path(argv[1]).parent, self.daten / "zwischen" / "listen")
+        self.assertEqual(json.loads(Path(argv[1]).read_text(encoding="utf-8")), {"werte": werte})
+        self.assertEqual(argv[2:], [str(self.ablage / "T" / "Liste.xlsx"), "--zustand",
+                                    str(self.daten / "zwischen" / "zustand"), "--original", "/o/Liste.xlsx"])
+        self.rufe("excel_zellen", {**args, "werte": werte, "ueberschreiben": True})
+        self.assertEqual(self.motor[-1][1][-1], "--ueberschreiben")
+        zahl = len(self.motor)
+        for falsch in ([], "x", ["x"], werte * (server.WERTE_MAX + 1), None):
+            self.assertTrue(self.rufe("excel_zellen", {**args, "werte": falsch})[0])
+        (self.ablage / "T" / "~$Liste.xlsx").write_text("")
+        self.assertIn("in Excel offen", self.rufe("excel_zellen", {**args, "werte": werte})[1])
+        self.assertEqual(len(self.motor), zahl)
+
+    def test_word(self):
+        args = {"bereich": "kunden", "thema": "T", "datei": "Brief.docx"}
+        liste = [{"absatz": 3, "alt": "Mai", "neu": "Juni"}]
+        self.assertFalse(self.rufe("word_aendern", {**args, "aenderungen": liste, "skript": "def umbau(doc): pass"})[0])
+        name, argv = self.motor[-1]
+        self.assertEqual((name, argv[0]), ("word.py", "aendern"))
+        auftrag = json.loads(Path(argv[1]).read_text(encoding="utf-8"))
+        self.assertEqual(auftrag["aenderungen"], liste)
+        self.assertEqual(Path(auftrag["skript"]).read_text(encoding="utf-8"), "def umbau(doc): pass")
+        self.assertEqual(argv[2:], [str(self.ablage / "T" / "Brief.docx"), "--zustand",
+                                    str(self.daten / "zwischen" / "zustand"), "--original", "/o/Brief.docx"])
+        zahl = len(self.motor)
+        for falsch in ({}, {"aenderungen": "x"}, {"aenderungen": ["x"]}, {"aenderungen": liste, "datei": "a.xlsx"}):
+            self.assertTrue(self.rufe("word_aendern", {**args, **falsch})[0], falsch)
+        (self.ablage / "T" / "~$ief.docx").write_text("")
+        self.assertIn("in Word offen", self.rufe("word_aendern", {**args, "aenderungen": liste})[1])
+        self.assertTrue(self.rufe("word_lesen", {"datei": "/x/a.pptx"})[0])
+        self.assertTrue(self.rufe("word_lesen", {"datei": "/x/a.docx", "absaetze": "--voll"})[0])
+        self.assertEqual(len(self.motor), zahl)
 
     def test_nachrechnen_mit_fehlern_haelt_an(self):
         with mock.patch.object(server, "lauf", lambda s, a, **k: (

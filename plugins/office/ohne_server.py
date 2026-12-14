@@ -2,7 +2,10 @@
 """Werkzeuge von office ohne lokalen MCP-Server, etwa in einer Organisation, die lokale Server sperrt.
 
 Läuft in der Linux-VM von Cowork (dort, wo der Server fehlt) und am Mac. Ruft dieselben Funktionen auf wie server.py,
-mit denselben Prüfungen der Angaben, nur über die Kommandozeile statt über MCP:
+mit denselben Prüfungen der Angaben, nur über die Kommandozeile statt über MCP. Gilt für alle Dateiarten, die office
+kennt. Zwei Wege führen in die VM: Bash, wenn es dort läuft und das Plugin dort liegt (Stufe 2), oder bei einer
+Cloud-Session mit Gerätebrücke device_bash mit der Kopie dieses Skripts aus einem eingebundenen Ordner
+(<Ordner>/werkzeuge/office, Stufe 3, gelegt mit paket.py --werkzeuge). Welche gilt, sagt diagnose in der Zeile Weg:
 
   python3 ohne_server.py diagnose                          was die Umgebung kann, ändert nichts
   python3 ohne_server.py einrichten --ablage <Ordner> [--suche <Ordner>]... [--mac <Ordner am Mac>]...
@@ -36,8 +39,10 @@ import os
 import re
 import shutil
 import sys
+import unicodedata
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # die Kopie im eingebundenen Ordner bleibt ohne __pycache__
 WURZEL = Path(__file__).resolve().parent
 sys.path.insert(0, str(WURZEL))
 
@@ -48,6 +53,16 @@ VM_VORN_RE = re.compile(r"/sessions/[^/]+/mnt/")
 UMGEBUNG = "KITS_DATENORDNER"
 FREIGABE = "--freigabe"
 MODULE = ("pptx", "openpyxl", "lxml", "defusedxml")
+KOPIE = "werkzeuge/office"  # Ort der Kopie in einem eingebundenen Ordner, wie WERKZEUGE_ORT in paket.py
+STAND = "STAND.json"  # schreibt paket.py --werkzeuge neben die Kopie: Version und Commit
+# Was je Dateiart geht: Name, nötige Module, nötige Programme (eines je Gruppe reicht)
+KANN = (("Alle Dateien holen, anlegen, übertragen", (), ()),
+        ("Sprache von PowerPoint und Word", (), ()),
+        ("Excel ändern (excel_zellen, excel_skript)", ("openpyxl",), ()),
+        ("PowerPoint lesen, ändern, prüfen (folien_*)", ("pptx", "lxml"), ()),
+        ("Word lesen und ändern (word_*)", ("lxml",), ()),
+        ("Vorschau als PDF und Excel nachrechnen", (), (("soffice",),)),
+        ("Vorschau als Bild", (), (("soffice",), ("pdftoppm",))))
 
 
 def falsch(text: str) -> None:
@@ -112,15 +127,64 @@ def datenordner_setzen() -> Path | None:
     return daten
 
 
+# ---------- Umgebung ----------
+def weg() -> tuple:
+    """(Stufe, Satz): wo dieser Aufruf läuft. 0 heißt, hier sind keine Ordner des Nutzers eingebunden."""
+    if not VM:
+        return 1, ("am Mac. Hier gelten die MCP-Werkzeuge von office (Stufe 1), dieses Skript nur, wenn sie fehlen")
+    ordner = [Path(e).resolve() for e in einhaengungen()]
+    if not ordner:
+        return 0, ("Cloud-Umgebung ohne Ordner des Nutzers, hier geht nichts. Gibt es das Werkzeug device_bash "
+                   "(Gerätebrücke zum Mac): Stufe 3, dieses Skript dort aus der Kopie aufrufen: "
+                   f"ls \"$HOME\"/mnt/*/{KOPIE}/ohne_server.py. Dateien nie hierher laden")
+    if any(o in WURZEL.parents for o in ordner):
+        return 3, "Gerätebrücke. Kopie aus einem eingebundenen Ordner, alle Aufrufe über device_bash"
+    return 2, "Ordner und Plugin in derselben VM, alle Aufrufe über Bash"
+
+
+def version() -> str:
+    """Version aus server.py, bei der Kopie dazu ihr Stand."""
+    try:
+        m = re.search(r'^VERSION = "([^"]+)"', (WURZEL / "server.py").read_text(encoding="utf-8"), re.M)
+    except OSError:
+        m = None
+    text = m.group(1) if m else "unbekannt"
+    try:
+        stand = json.loads((WURZEL / STAND).read_text(encoding="utf-8"))
+        return f"{text} (Kopie, Stand {stand['stand']})"
+    except (OSError, ValueError, KeyError, TypeError):
+        return text
+
+
+def faehigkeiten() -> list:
+    """Zeilen je Dateiart: ja oder was fehlt."""
+    zeilen = []
+    for name, module, programme in KANN:
+        fehlt = [m for m in module if not importlib.util.find_spec(m)]
+        fehlt += [g[0] for g in programme if not any(shutil.which(p) for p in g)]
+        zeilen.append(f"{name}: {'ja' if not fehlt else 'nein, fehlt: ' + ', '.join(fehlt)}")
+    return zeilen
+
+
 # ---------- Befehle ----------
 def diagnose() -> int:
-    """Nur lesen: Plattform, Python, Module, Programme, eingebundene Ordner, Datenordner."""
-    print(f"Plattform: {sys.platform}, {'Cowork-VM' if VM else 'Mac'}")
+    """Nur lesen: Weg, Plattform, Python, Module, Programme, was je Dateiart geht, Ordner, Datenordner."""
+    stufe, satz = weg()
+    print(f"Weg: {f'Stufe {stufe}' if stufe else 'keiner'}, {satz}.")
+    print(f"Plattform: {sys.platform}, {('VM mit Ordnern des Mac' if stufe else 'Cloud-Umgebung') if VM else 'Mac'}")
+    print(f"Version: {version()}")
+    if not stufe:
+        heim = [p for p in glob.glob(os.path.join(os.path.expanduser("~"), "mnt", "*")) if os.path.isdir(p)]
+        if heim:  # Ordner da, aber nicht unter /sessions/<id>/mnt: dieser Aufbau ist neu, nicht raten
+            print(f"Unbekannter Aufbau: Ordner unter {os.path.dirname(heim[0])}, erwartet unter /sessions/<id>/mnt/. "
+                  "Das dem Nutzer melden.")
+        return 1
     print(f"Python: {sys.executable} {sys.version.split()[0]}")
     for name in MODULE:
         print(f"Modul {name}: {'ja' if importlib.util.find_spec(name) else 'fehlt'}")
     for programm in ("soffice", "libreoffice", "pdftoppm"):
         print(f"Programm {programm}: {shutil.which(programm) or 'fehlt'}")
+    print("\n".join(faehigkeiten()))
     print(f"Plugin: {WURZEL}")
     try:
         daten = datenordner_setzen()
@@ -199,17 +263,19 @@ def einrichten(argv: list) -> int:
 
 def mac_eintraege(mac: list) -> dict:
     """--mac je Ordner am Mac: {Name des Ordners: Pfad}. In der VM nur Namen, die eingebunden sind."""
-    namen = {os.path.basename(e) for e in einhaengungen()} if VM else None
+    def glatt(n):  # der Mac nennt Umlaute mal als ein Zeichen, mal zerlegt
+        return unicodedata.normalize("NFC", n)
+    namen = {glatt(os.path.basename(e)): os.path.basename(e) for e in einhaengungen()} if VM else None
     orte = {}
     for m in mac:
         m = m.rstrip("/")
         if not m.startswith("/") or VM_VORN_RE.match(m) or ".." in m.split("/"):
             raise SystemExit(f"--mac {m}: den absoluten Pfad am Mac nehmen (/Users/...), nicht den der VM.")
         name = os.path.basename(m)
-        if namen is not None and name not in namen:
+        if namen is not None and glatt(name) not in namen:
             raise SystemExit(f"--mac {m}: Kein eingebundener Ordner heißt {name}. Eingebunden: "
                              f"{', '.join(sorted(namen)) or 'keiner'}.")
-        orte[name] = m
+        orte[namen[glatt(name)] if namen is not None else name] = m
     return orte
 
 
@@ -275,6 +341,9 @@ def main(argv=None) -> int:
         return diagnose()
     if befehl == "einrichten":
         return einrichten(rest)
+    if VM and not os.environ.get(UMGEBUNG, "").strip() and not weg()[0]:
+        print(f"Nichts ausgeführt: {weg()[1]}.", file=sys.stderr)
+        return 1
     datenordner_setzen()
     import server  # erst jetzt: server.py und mcp_basis lesen KITS_DATENORDNER beim Aufruf
     if befehl == "liste":

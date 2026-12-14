@@ -117,7 +117,7 @@ Alle anderen Freigaben fragt dein Mac später von selbst, wenn Claude zum ersten
    |---|---|---|
    | `basis` | Einrichtung, Gedächtnis, Tagesstart, Feedback | immer |
    | `apple` | Mail, Kalender, Notizen, Erinnerungen, Kontakte, PDF | immer |
-   | `office` | Office-Dateien und andere Dokumente als Arbeitskopie bearbeiten, mit Motor auch PowerPoint und Excel ändern | wenn Claude Dokumente bearbeiten soll |
+   | `office` | Office-Dateien und andere Dokumente als Arbeitskopie bearbeiten, mit Motor auch PowerPoint, Excel und Word ändern | wenn Claude Dokumente bearbeiten soll |
    | `chat` | WhatsApp und iMessage | wenn du das nutzt |
    | `service` | Roadbook für Rad-Events, Home Assistant | nur nach Absprache mit dem Betreuer, braucht weitere Programme |
    | `pflege` | Werkzeug des Betreuers | nie |

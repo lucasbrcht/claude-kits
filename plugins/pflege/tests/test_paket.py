@@ -366,6 +366,64 @@ class Zips(PaketTest):
         self.assertIn("liegt schon da", out)
 
 
+class Werkzeuge(PaketTest):
+    """--werkzeuge: Kopie von office für Cloud-Sessions mit Gerätebrücke."""
+
+    def setUp(self):
+        super().setUp()
+        self.office = self.paket / "plugins" / "office"
+        for rel, text in (("ohne_server.py", "a = 1\n"), ("server.py", "b = 1\n"), ("motor/excel.py", "c = 1\n"),
+                          ("motor/alt.py", "d = 1\n"), ("tests/test_x.py", "x\n"), ("kit.json", "{}"),
+                          ("config.example.json", "{}"), ("config.json", "geheim"), ("skills/excel/SKILL.md", SKILL),
+                          (".claude-plugin/plugin.json", '{"version": "1.0.0"}')):
+            (self.office / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.office / rel).write_text(text, encoding="utf-8")
+        self.ort = self.tmp / "kit"
+        self.ort.mkdir()
+        self.kopie = self.ort / "werkzeuge" / "office"
+
+    def inhalt(self):
+        return sorted(str(p.relative_to(self.kopie)) for p in self.kopie.rglob("*") if p.is_file())
+
+    def test_kopie_gleich_halten(self):
+        code, out = self.lauf(paket.main, ["--werkzeuge", str(self.ort)])
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.inhalt(), ["STAND.json", "config.example.json", "motor/alt.py", "motor/excel.py",
+                                         "ohne_server.py", "server.py"])
+        self.assertIn("Unverändert", self.lauf(paket.cmd_werkzeuge, str(self.ort))[1])
+        (self.office / "motor" / "alt.py").unlink()
+        (self.office / "motor" / "zellen.py").write_text("e = 1\n", encoding="utf-8")
+        (self.kopie / "server.py").write_text("von Hand\n", encoding="utf-8")
+        (self.kopie / "eigenes.txt").write_text("bleibt", encoding="utf-8")
+        code, out = self.lauf(paket.cmd_werkzeuge, str(self.ort))
+        self.assertIn("2 Datei(en) geschrieben, 1 entfernt", out)
+        self.assertEqual(self.inhalt(), ["STAND.json", "config.example.json", "eigenes.txt", "motor/excel.py",
+                                         "motor/zellen.py", "ohne_server.py", "server.py"])
+        self.assertEqual((self.kopie / "server.py").read_text(encoding="utf-8"), "b = 1\n")
+
+    def test_nie_in_cloud_verweis_oder_fremden_ordner(self):
+        cloud = self.tmp / "CloudStorage" / "OneDrive-Firma"
+        cloud.mkdir(parents=True)
+        (self.tmp / "verweis").symlink_to(cloud)
+        for ort, text in ((cloud, "synchronisiert"), (self.tmp / "verweis", "synchronisiert"),
+                          (self.tmp / "fehlt", "gibt es nicht")):
+            with self.assertRaises(paket.KitFehler) as x:
+                paket.cmd_werkzeuge(str(ort))
+            self.assertIn(text, str(x.exception))
+        self.kopie.mkdir(parents=True)
+        (self.kopie / "fremd.py").write_text("x", encoding="utf-8")
+        with self.assertRaises(paket.KitFehler) as x:
+            paket.cmd_werkzeuge(str(self.ort))
+        self.assertIn("stammt nicht von paket.py", str(x.exception))
+        self.assertEqual(self.inhalt(), ["fremd.py"])
+
+    def test_namen_wie_in_ohne_server(self):
+        """Ort und Datei mit dem Stand stehen in zwei Plugins, beide müssen gleich sein."""
+        text = (Path(paket.__file__).resolve().parent.parent / "office" / "ohne_server.py").read_text(encoding="utf-8")
+        self.assertIn(f'KOPIE = "{paket.WERKZEUGE_ORT}"', text)
+        self.assertIn(f'STAND = "{paket.WERKZEUGE_STAND}"', text)
+
+
 class ZweiInstanzen(PaketTest):
     """Zwei Instanzen von Claude Code nutzen dasselbe Paket: einrichtung.json und einrichtung.<name>.json."""
 

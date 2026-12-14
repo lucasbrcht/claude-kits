@@ -25,7 +25,7 @@ Jede Übergabe einer Datei trägt zwei Links im Chat, als Markdown-Link:
 
 Gilt für Ergebnisse in der Ablage, Arbeitskopien, das Original nach übertragen und neue Dateien. Die Werkzeuge von office geben die Zeilen `Link Datei:` und `Link Ordner:` fertig aus: unverändert übernehmen. Nur für Dateien, die du selbst schreibst, bildest du den Link:
 
-- Immer der Pfad am Mac (`/Users/...`), nie der Pfad der VM (`/sessions/.../mnt/...`). In Cowork steht der Ordner am Mac zu jedem eingebundenen Ordner im Kontext der Session oder in `Link Ordner` eines früheren Aufrufs, sonst den Nutzer fragen.
+- Immer der Pfad am Mac (`/Users/...`), nie der Pfad der VM (`/sessions/.../mnt/...`). In Cowork steht der Ordner am Mac zu jedem eingebundenen Ordner im Kontext der Session oder in `Link Ordner` eines früheren Aufrufs. Steht er nirgends, nur den Pfad nennen, nicht raten.
 - Prozentkodiert: Leerzeichen `%20`, `&` `%26`, Gedankenstrich `%E2%80%93`, Umlaute als UTF-8 (`ä` `%C3%A4`). `~` (auch in `com~apple~CloudDocs`) und `/` bleiben.
 - Sagt eine Zeile `Link: fehlt`, kennt die Einrichtung den Ordner am Mac nicht: Pfad nennen und den Ordner nach `ohne-server.md` nachtragen.
 

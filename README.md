@@ -19,7 +19,7 @@ Sechs Plugins nach Thema und Zielgruppe (seit 8.0):
 |---|---|---|---|
 | `basis` | `einrichten`, `kontext`, `tagesstart`, `feedback` | Einrichtung im Gespräch (auch in Cowork), Kontext merken und abgleichen, Überblick zum Tages- und Wochenstart, Rückmeldungen | alle mit eigenem Kontext |
 | `apple` | `mail`, `kalender`, `notizen`, `erinnerungen` | Apple Mail, Kalender, Notizen, Erinnerungen, Kontakte, PDF aus HTML, ein Server, Brücke vom Mail-Connector | alle mit Mac, auch Kollegen |
-| `office` | `dateien`, `folien`, `excel` | Arbeitskopien von Dokumenten, Rückweg ins Original, Sprache von Folien, mit Motor PowerPoint und Excel finden, ändern, prüfen, Vorschau, ein Server | wer Dokumente bearbeiten lässt, auch Kollegen |
+| `office` | `dateien`, `folien`, `excel`, `word` | Arbeitskopien von Dokumenten, Rückweg ins Original, Sprache von Folien, mit Motor PowerPoint, Excel und Word finden, ändern, prüfen, Vorschau, ein Server | wer Dokumente bearbeiten lässt, auch Kollegen |
 | `chat` | `whatsapp`, `imessage` | lesen, Entwürfe öffnen, iMessage senden nur auf "senden" | nur Privat, die Arbeit installiert es nicht |
 | `service` | `roadbook`, `homeassistant`, `synology` | Verpflegungs-Roadbook für Rad-Events, Smart Home, Synology-DiskStation lesen und Container steuern über ein Prüfskript auf dem NAS | wer es will |
 | `pflege` | `paket`, `rueckmeldungen` | `paket.py` (Einstellungen, Prüfung, ZIPs), Rückmeldungen als Issues, Output-Style Assistent | nur der Betreuer im Code-Tab |

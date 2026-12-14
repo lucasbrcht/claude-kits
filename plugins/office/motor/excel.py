@@ -1,5 +1,6 @@
-"""Excel-Arbeitskopie bearbeiten (excel_skript) und nach jeder Runde prüfen (excel_fertig). Die Arbeitskopie legt
-arbeitskopie holen im Themen-Ordner der Ablage an, zurück ins Original geht sie nur über arbeitskopie_uebertragen.
+"""Excel-Arbeitskopie bearbeiten (excel_zellen, excel_skript) und nach jeder Runde prüfen (excel_fertig). Die
+Arbeitskopie legt arbeitskopie holen im Themen-Ordner der Ablage an, zurück ins Original geht sie nur über
+arbeitskopie_uebertragen.
 
 Aufruf (der Server gibt die Pfade vor):
   excel.py skript <code.py> <Arbeitskopie.xlsx> --zustand <Ordner> [--original <Original>] [--ueberschreiben]
@@ -7,12 +8,17 @@ Aufruf (der Server gibt die Pfade vor):
       bekommt in sys.argv[1] eine Kopie der Arbeitskopie im Temp-Ordner (gleicher Name). Zurück in die Arbeitskopie
       geht nur, was keine Änderung von Hand überschreibt und nichts verliert, sonst HALT. Danach die geänderten
       Bereiche. Liest der Code nur, bleibt die Arbeitskopie unberührt. Braucht openpyxl.
+  excel.py zellen <werte.json> <Arbeitskopie.xlsx> --zustand <Ordner> [--original <Original>] [--ueberschreiben]
+      Setzt Werte in einzelne Zellen als Runde (stand.py), direkt im XML des Blatts (zellen.py), ohne Verlust. Die
+      Liste steht unter werte. --ueberschreiben ersetzt auch Formeln und Änderungen von Hand. Braucht openpyxl nur für
+      den Vergleich der Stände.
   excel.py fertig <Arbeitskopie.xlsx> [--original <Original>]
       Prüft die Datei (Zip, XML, Blätter) und nennt die Blätter. HALT (Rückgabewert 1, nichts geändert), wenn die
       Arbeitskopie in Excel offen ist. Ist das Original in Excel offen, ein Hinweis: Excel öffnet nie zwei Mappen
       gleichen Namens zugleich, das Original vorher schließen. Nur Standardbibliothek.
 Rückgabewert 0 ohne Fund, 1 bei einem Fund, Fehler im Code, HALT oder offener Arbeitskopie, 2 bei falschem Aufruf.
 """
+import json
 import os
 import runpy
 import sys
@@ -94,17 +100,25 @@ def wert(args: list, name: str):
     return w
 
 
-def skript(args: list) -> int:
+def runde_aufruf(args: list):
+    """(Auftrag, Arbeitskopie, Zustand, Original, ueberschreiben) für skript und zellen, None bei falschem Aufruf."""
     ueberschreiben = "--ueberschreiben" in args
     args = [a for a in args if a != "--ueberschreiben"]
     zustand, original = wert(args, "--zustand"), wert(args, "--original")
     if len(args) != 2 or not zustand or original == "":
         print(__doc__.split("\n\n")[1], file=sys.stderr)
-        return 2
-    code, datei = os.path.abspath(args[0]), os.path.abspath(os.path.expanduser(args[1]))
-    if not datei.lower().endswith(ENDUNGEN) or not os.path.isfile(datei) or not os.path.isfile(code):
-        print(f"Erwartet werden der Code und eine Excel-Arbeitskopie (.xlsx, .xlsm): {datei}", file=sys.stderr)
-        return 2
+        return None
+    auftrag, datei = os.path.abspath(args[0]), os.path.abspath(os.path.expanduser(args[1]))
+    if not datei.lower().endswith(ENDUNGEN) or not os.path.isfile(datei) or not os.path.isfile(auftrag):
+        print(f"Erwartet werden der Auftrag (Code oder Liste) und eine Excel-Arbeitskopie (.xlsx, .xlsm): {datei}",
+              file=sys.stderr)
+        return None
+    return auftrag, datei, zustand, original, ueberschreiben
+
+
+def runde_fahren(datei: str, zustand: str, original, ueberschreiben: bool, aendern) -> int:
+    """Eine Runde (stand.py): Änderungen von Hand melden, aendern(runde) auf der Kopie im Temp-Ordner, dann schützen und
+    schreiben. aendern gibt False zurück, wenn nichts geschrieben werden soll (Meldung dann schon ausgegeben)."""
     import stand  # braucht openpyxl, fertig bleibt bei der Standardbibliothek
     try:
         runde = stand.Runde(datei, zustand, original)
@@ -114,22 +128,9 @@ def skript(args: list) -> int:
     try:
         for zeile in runde.meldung_hand():
             print(zeile)
-        alt_argv = sys.argv
-        sys.argv = [code, runde.arbeit]
-        try:
-            runpy.run_path(code, run_name="__main__")
-        except SystemExit as x:
-            if x.code not in (None, 0):
-                runde.merken()
-                print(f"\nCode endete mit {x.code}. Nichts geschrieben.", file=sys.stderr)
-                return 1
-        except Exception:  # Fehler im Code von Claude: zeigen, nichts schreiben
+        if not aendern(runde):
             runde.merken()
-            zeilen = traceback.format_exc().strip().splitlines()
-            print("\nFehler im Code, nichts geschrieben:\n" + "\n".join(zeilen[-12:]), file=sys.stderr)
             return 1
-        finally:
-            sys.argv = alt_argv
         sys.stdout.flush()
         try:
             ergebnis, zeilen = runde.abschliessen(ueberschreiben)
@@ -142,11 +143,72 @@ def skript(args: list) -> int:
         runde.aufraeumen()
 
 
+def skript(args: list) -> int:
+    aufruf = runde_aufruf(args)
+    if aufruf is None:
+        return 2
+    code, datei, zustand, original, ueberschreiben = aufruf
+
+    def aendern(runde) -> bool:
+        alt_argv = sys.argv
+        sys.argv = [code, runde.arbeit]
+        try:
+            runpy.run_path(code, run_name="__main__")
+        except SystemExit as x:
+            if x.code not in (None, 0):
+                print(f"\nCode endete mit {x.code}. Nichts geschrieben.", file=sys.stderr)
+                return False
+        except Exception:  # Fehler im Code von Claude: zeigen, nichts schreiben
+            zeilen = traceback.format_exc().strip().splitlines()
+            print("\nFehler im Code, nichts geschrieben:\n" + "\n".join(zeilen[-12:]), file=sys.stderr)
+            return False
+        finally:
+            sys.argv = alt_argv
+        return True
+
+    return runde_fahren(datei, zustand, original, ueberschreiben, aendern)
+
+
+def zellen(args: list) -> int:
+    aufruf = runde_aufruf(args)
+    if aufruf is None:
+        return 2
+    liste, datei, zustand, original, ueberschreiben = aufruf
+    import zellen as z
+    try:
+        with open(liste, encoding="utf-8") as f:
+            werte = json.load(f)["werte"]
+        if not isinstance(werte, list) or not werte:
+            raise ValueError
+    except (OSError, ValueError, KeyError, TypeError):
+        print(f"{liste} ist keine Liste mit werte.", file=sys.stderr)
+        return 2
+
+    def aendern(runde) -> bool:
+        try:
+            meldungen = z.setzen(runde.arbeit, werte, ueberschreiben)
+        except z.Falsch as x:
+            print(f"Nichts geschrieben, Einträge korrigieren:\n{x}", file=sys.stderr)
+            return False
+        except z.Formel as x:
+            print("HALT  Nichts geschrieben.\nEin Wert würde eine Formel ersetzen:\n  " + str(x).replace("\n", "\n  ")
+                  + "\nMeist ist eine andere Zelle gemeint. Will der Nutzer genau das, erneut mit ueberschreiben und es "
+                    "in der Übergabe nennen.", file=sys.stderr)
+            return False
+        print("Zellen (vorher -> neu):\n  " + "\n  ".join(meldungen))
+        return True
+
+    return runde_fahren(datei, zustand, original, ueberschreiben, aendern)
+
+
+BEFEHLE = {"fertig": fertig, "skript": skript, "zellen": zellen}
+
+
 def main() -> int:
-    if len(sys.argv) < 2 or sys.argv[1] not in ("fertig", "skript"):
+    if len(sys.argv) < 2 or sys.argv[1] not in BEFEHLE:
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 2
-    return fertig(sys.argv[2:]) if sys.argv[1] == "fertig" else skript(sys.argv[2:])
+    return BEFEHLE[sys.argv[1]](sys.argv[2:])
 
 
 if __name__ == "__main__":

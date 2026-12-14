@@ -1,7 +1,7 @@
 """Stand einer Arbeitskopie zwischen den Runden von Claude: erkennt Änderungen von Hand und schützt sie.
 
-Jede Runde von excel_skript und folien_aendern läuft über Runde: Sie vergleicht die Arbeitskopie mit dem Stand nach
-der letzten Runde von Claude (Merkmale je Zelle, Format, Tabelle, Form, Text, Folie, im Zustandsordner), meldet
+Jede Runde von excel_zellen, excel_skript, folien_aendern und word_aendern läuft über Runde: Sie vergleicht die Datei mit dem Stand
+nach der letzten Runde von Claude (Merkmale je Zelle, Format, Tabelle, Form, Text, Folie, im Zustandsordner), meldet
 Änderungen von Hand und merkt sie sich. Die Änderung selbst entsteht in einer Kopie im Temp-Ordner. Zurück in die
 Arbeitskopie geht sie nur, wenn sie keine Änderung von Hand überschreibt und (bei Excel) openpyxl nichts verliert,
 sonst HALT ohne zu schreiben. ueberschreiben lässt beides zu, nur nach ausdrücklichem Wunsch des Nutzers. Danach nennt
@@ -14,7 +14,7 @@ Merkmale sind kurze Prüfsummen je Schlüssel. Excel (openpyxl): Blatt!A1#wert, 
 Blatt!3#hoehe, Blatt!A1:C1#verbund, Blatt!A1:A9#bedingt, Blatt!A1:A9#pruefung, Blatt!Name#tabelle (Bereich),
 Blatt!Name#tabellenformat (Format, Bänderung), Blatt!*#blatt, Blatt!*#filter, Mappe!*#reihenfolge. PowerPoint (lxml):
 <sldId>!<Form-ID>#text, #schrift (Absatz- und Zeichenformat), #form (Lage, Füllung, Linie, Tabelle), <sldId>!*#folie,
-<sldId>!*#notizen, Deck!*#reihenfolge, Deck!*#schriften. Sprachangaben (lang) zählen nicht, die setzt sprache.
+<sldId>!*#notizen, Deck!*#reihenfolge, Deck!*#schriften. Word (lxml, word.merkmale): je Absatz mit mitwandernder Kennung. Sprachangaben (lang) zählen nicht, die setzt sprache.
 Rückgabewert 0, 1 bei HALT, 2 bei falschem Aufruf.
 """
 import hashlib
@@ -24,6 +24,7 @@ import re
 import shutil
 import sys
 import tempfile
+import warnings
 import zipfile
 from collections import defaultdict
 
@@ -33,6 +34,7 @@ from gemeinsam import offen_in_office, sha256  # noqa: E402
 
 MAPPEN = (".xlsx", ".xlsm")
 DECKS = (".pptx",)
+DOKUMENTE = (".docx", ".docm")
 ZEIGEN_MAX = 12  # Bereiche je Zeile in einer Meldung
 ALT = (".json", ".basis.pptx")  # Zustand aus 8.0 (Liste erneut auf das Original), fällt beim ersten Lauf weg
 ARTEN_XLSX = {"wert": "Werte", "format": "Format", "breite": "Spaltenbreite", "hoehe": "Zeilenhöhe",
@@ -84,7 +86,9 @@ def _zelle_wert(v) -> str:
 
 def merkmale_xlsx(pfad: str) -> dict:
     import openpyxl  # nur im Motor (.venv)
-    wb = openpyxl.load_workbook(pfad, rich_text=False)
+    with warnings.catch_warnings():  # nur lesen: Was openpyxl nicht kennt, meldet hier sonst einen Verlust, der keiner ist
+        warnings.simplefilter("ignore")
+        wb = openpyxl.load_workbook(pfad, rich_text=False)
     m, formate = {}, {}
     m["Mappe!*#reihenfolge"] = kurz([ws.title for ws in wb.worksheets])
     for ws in wb.worksheets:
@@ -377,8 +381,20 @@ def mehr(liste: list) -> str:
                                             else "")
 
 
-def merkmale(pfad: str) -> dict:
+def merkmale(pfad: str, bezug: dict = None) -> dict:
+    """bezug (der Stand davor) braucht nur Word: Die Kennungen der Absätze wandern von dort mit."""
+    if pfad.lower().endswith(DOKUMENTE):
+        import word
+        return word.merkmale(pfad, bezug)
     return merkmale_xlsx(pfad) if pfad.lower().endswith(MAPPEN) else merkmale_pptx(pfad)
+
+
+def weg(pfad: str, alt: dict, neu: dict) -> set:
+    """Nur Word: längere Texte, die es nicht mehr gibt, als eigene Schlüssel (word.weg)."""
+    if not pfad.lower().endswith(DOKUMENTE):
+        return set()
+    import word
+    return word.weg(alt, neu)
 
 
 def unterschied(alt: dict, neu: dict) -> set:
@@ -388,6 +404,9 @@ def unterschied(alt: dict, neu: dict) -> set:
 def beschreiben(schluessel, *pfade) -> list:
     if not schluessel:
         return []
+    if any(p and p.lower().endswith(DOKUMENTE) for p in pfade):
+        import word
+        return word.beschreiben(schluessel)
     if any(p and p.lower().endswith(MAPPEN) for p in pfade):
         return beschreiben_xlsx(schluessel)
     return beschreiben_pptx(schluessel, *pfade)
@@ -439,7 +458,8 @@ class Runde:
 
     def __init__(self, kopie: str, zustand_ordner: str, original: str = None):
         if offen_in_office(kopie):
-            app = "Excel" if kopie.lower().endswith(MAPPEN) else "PowerPoint"
+            app = ("Excel" if kopie.lower().endswith(MAPPEN) else "Word" if kopie.lower().endswith(DOKUMENTE)
+                   else "PowerPoint")
             raise Halt(f"{os.path.basename(kopie)} ist in {app} offen. Den Nutzer bitten, das Fenster zu schließen "
                        "(gespeicherte Änderungen bleiben und gelten), dann erneut. Nichts geschrieben.")
         self.kopie, self.original = kopie, original
@@ -447,20 +467,26 @@ class Runde:
         self.nach_update = self.z.alt_aufraeumen()
         self.stand = self.z.lesen()
         self.sha = sha256(kopie)
+        self.hand, self.erste = set(), not self.stand.get("merkmale")
+        bezug = self.stand.get("merkmale")
+        if self.erste and original and os.path.isfile(original) and sha256(original) != self.sha:
+            try:
+                bezug = merkmale(original)
+            except Exception:  # Original nicht lesbar: dann nur ab jetzt
+                bezug = None
         try:
-            self.aktuell = merkmale(kopie)
+            self.aktuell = merkmale(kopie, bezug)
         except Exception as x:  # kaputte Datei: nichts anfassen
             raise Halt(f"{os.path.basename(kopie)} nicht lesbar ({type(x).__name__}: {x}). Mit folien_pruefen oder "
                        "excel_fertig prüfen. Nichts geschrieben.") from None
-        self.hand, self.erste = set(), not self.stand.get("merkmale")
-        if not self.erste and self.sha != self.stand.get("sha"):
-            self.hand = unterschied(self.stand["merkmale"], self.aktuell)
-        elif self.erste and original and os.path.isfile(original) and sha256(original) != self.sha:
-            try:
-                self.hand = unterschied(merkmale(original), self.aktuell)
-            except Exception:  # Original nicht lesbar: dann nur ab jetzt
-                self.hand = set()
+        if bezug and (self.erste or self.sha != self.stand.get("sha")):
+            self.hand = unterschied(bezug, self.aktuell)
+            if kopie.lower().endswith(DOKUMENTE):
+                import word
+                self.hand -= word.umgeschrieben(self.hand, self.aktuell)
         self.von_hand = set(self.stand.get("von_hand") or []) | self.hand
+        if self.hand:
+            self.von_hand |= weg(kopie, bezug, self.aktuell)
         self.ordner = tempfile.mkdtemp(prefix="runde-")
         self.arbeit = os.path.join(self.ordner, os.path.basename(kopie))
         shutil.copyfile(kopie, self.arbeit)
@@ -490,12 +516,13 @@ class Runde:
     def abschliessen(self, ueberschreiben: bool = False, erlaubt=()) -> tuple:
         """(Code, Zeilen) nach der Änderung in self.arbeit: vergleichen, schützen, schreiben, merken. erlaubt sind
         Schlüssel, die der Auftrag ausdrücklich ändert (etwa reparieren die Schriften)."""
-        nachher = merkmale(self.arbeit)
+        nachher = merkmale(self.arbeit, self.aktuell)
         claude = unterschied(self.aktuell, nachher)
+        zurueck = weg(self.kopie, nachher, self.aktuell)  # Texte, die mit dieser Runde (wieder) dazukommen
         if not claude:
             self.merken()
             return 0, ["Keine Änderung an der Datei, nichts geschrieben."]
-        ueber = (claude & self.von_hand) - set(erlaubt)
+        ueber = ((claude | zurueck) & self.von_hand) - set(erlaubt)
         verlust = verluste(self.davor, self.arbeit) if self.kopie.lower().endswith(MAPPEN) else []
         if (ueber or verlust) and not ueberschreiben:
             self.merken()
@@ -504,8 +531,10 @@ class Runde:
                 zeilen += ["Der Auftrag würde Änderungen von Hand überschreiben:"]
                 zeilen += ["  " + z for z in beschreiben(ueber, self.davor, self.arbeit)]
             if verlust:
-                zeilen += ["openpyxl würde beim Speichern verlieren: " + ", ".join(verlust)]
-            zeilen += ["Den Code so ändern, dass er nur anfasst, was der Auftrag nennt. Will der Nutzer genau das, "
+                zeilen += ["openpyxl würde beim Speichern verlieren: " + ", ".join(verlust),
+                           "Betrifft der Auftrag nur Werte in Zellen, ohne Rückfrage excel_zellen nehmen: Das ändert "
+                           "nur diese Zellen und verliert nichts."]
+            zeilen += ["Code oder Liste so ändern, dass nur vorkommt, was der Auftrag nennt. Will der Nutzer genau das, "
                        "erneut mit ueberschreiben und es in der Übergabe nennen."]
             return 1, zeilen
         os.makedirs(self.z.ordner, exist_ok=True)
@@ -513,7 +542,7 @@ class Runde:
         kopieren(self.arbeit, self.kopie)
         vorher = {"sha": self.sha, "merkmale": self.aktuell, "von_hand": sorted(self.von_hand)}
         if ueberschreiben:
-            self.von_hand -= claude
+            self.von_hand -= claude | zurueck
         self.merken(sha256(self.kopie), nachher, vorher)
         zeilen = ["GEÄNDERT in dieser Runde (für die Übergabe):"]
         zeilen += ["  " + z for z in beschreiben(claude, self.davor, self.kopie)]

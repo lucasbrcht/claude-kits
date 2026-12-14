@@ -144,6 +144,77 @@ class Einrichten(unittest.TestCase):
             self.assertIn("Eingebunden: Downloads", str(fehler.exception))
 
 
+    def test_mac_ordner_mit_zerlegtem_umlaut(self):
+        with mock.patch.object(ohne_server, "VM", True), \
+                mock.patch.object(ohne_server, "einhaengungen", return_value=["/sessions/a/mnt/Entwürfe"]):
+            self.assertEqual(ohne_server.mac_eintraege(["/Users/ich/Entwürfe"]),
+                             {"Entwürfe": "/Users/ich/Entwürfe"}, "Name wie in der VM")
+
+
+class Weg(unittest.TestCase):
+    """diagnose nennt den Weg: Stufe 2 (Bash, alles in einer VM), Stufe 3 (Gerätebrücke) oder keinen."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.mnt = Path(tmp.name).resolve() / "sessions" / "a" / "mnt"
+        (self.mnt / "Downloads" / "Ablage").mkdir(parents=True)
+        self.kopie = self.mnt / "kit" / "werkzeuge" / "office"
+        self.kopie.mkdir(parents=True)
+
+    def diagnose(self, wurzel, ordner=("Downloads", "kit"), vm=True, **mehr):
+        with mock.patch.object(ohne_server, "VM", vm), mock.patch.object(ohne_server, "WURZEL", Path(wurzel)), \
+                mock.patch.object(ohne_server, "einhaengungen", return_value=[str(self.mnt / o) for o in ordner]), \
+                mock.patch.dict(os.environ, {"KITS_DATENORDNER": "", "HOME": str(self.mnt / "leer"), **mehr}):
+            return lauf(["diagnose"])
+
+    def test_stufe_2_plugin_und_ordner_in_einer_vm(self):
+        for ort in ("/root/.claude/plugins/office", self.mnt / ".plugins" / "office"):
+            code, aus, _ = self.diagnose(ort)
+            self.assertEqual(code, 0, aus)
+            self.assertIn("Weg: Stufe 2, Ordner und Plugin in derselben VM, alle Aufrufe über Bash.", aus)
+
+    def test_stufe_3_kopie_im_eingebundenen_ordner(self):
+        (self.kopie / "server.py").write_text('VERSION = "9.9.9"\n', encoding="utf-8")
+        (self.kopie / "STAND.json").write_text('{"stand": "abc1234"}', encoding="utf-8")
+        code, aus, _ = self.diagnose(self.kopie)
+        self.assertEqual(code, 0, aus)
+        self.assertIn("Weg: Stufe 3, Gerätebrücke. Kopie aus einem eingebundenen Ordner, alle Aufrufe über device_bash",
+                      aus)
+        self.assertIn("Version: 9.9.9 (Kopie, Stand abc1234)", aus)
+        self.assertIn("Datenordner: fehlt, erst einrichten", aus)
+
+    def test_cloud_ohne_ordner_verweist_auf_die_bruecke(self):
+        code, aus, _ = self.diagnose("/root/.claude/plugins/office", ordner=())
+        self.assertEqual(code, 1)
+        self.assertIn("Weg: keiner, Cloud-Umgebung ohne Ordner des Nutzers", aus)
+        self.assertIn('device_bash', aus)
+        self.assertIn('ls "$HOME"/mnt/*/werkzeuge/office/ohne_server.py', aus)
+        self.assertNotIn("Unbekannter Aufbau", aus)
+        _code, aus, _ = self.diagnose("/root/x", ordner=(), HOME=str(self.mnt.parent))
+        self.assertIn("Unbekannter Aufbau", aus)
+
+    def test_werkzeuge_laufen_dort_nicht(self):
+        with mock.patch.object(ohne_server, "VM", True), mock.patch.object(ohne_server, "einhaengungen", return_value=[]), \
+                mock.patch.dict(os.environ, {"KITS_DATENORDNER": ""}):
+            code, aus, fehler = lauf(["arbeitskopie", '{"aktion": "liste"}'])
+        self.assertEqual((code, aus), (1, ""))
+        self.assertIn("Nichts ausgeführt: Cloud-Umgebung ohne Ordner", fehler)
+
+    def test_am_mac(self):
+        self.assertIn("Weg: Stufe 1, am Mac", self.diagnose("/x", vm=False)[1])
+
+    def test_faehigkeiten_je_dateiart(self):
+        with mock.patch.object(ohne_server.importlib.util, "find_spec", lambda m: None if m == "pptx" else object()), \
+                mock.patch.object(ohne_server.shutil, "which", lambda p: None):
+            zeilen = ohne_server.faehigkeiten()
+        self.assertIn("Alle Dateien holen, anlegen, übertragen: ja", zeilen)
+        self.assertIn("Excel ändern (excel_zellen, excel_skript): ja", zeilen)
+        self.assertIn("Word lesen und ändern (word_*): ja", zeilen)
+        self.assertIn("PowerPoint lesen, ändern, prüfen (folien_*): nein, fehlt: pptx", zeilen)
+        self.assertIn("Vorschau als Bild: nein, fehlt: soffice, pdftoppm", zeilen)
+
+
 class Sandbox(unittest.TestCase):
     def test_office_am_mac_mit_sandbox(self):
         import office

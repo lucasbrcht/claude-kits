@@ -1,10 +1,10 @@
 # Plugin office
 
-Dokumente bearbeiten, ohne das Original anzufassen, für Cowork und den Code-Tab, ein lokaler MCP-Server (seit 8.0, vorher Teil von `apple` und `basis`). Claude holt eine Arbeitskopie je Thema in die Ablage, alle Runden laufen darin, ins Original geht sie erst auf ausdrückliches "übertragen". Mit dem Motor findet, liest, ändert und prüft Claude PowerPoint-Decks und Excel-Mappen und zeigt sie als Vorschau. Neue Folien entstehen aus Musterfolien einer Vorlage oder mit den Skills `pptx`, `xlsx` und `docx` von Anthropic, danach werden sie mit `anlegen` zur Arbeitskopie. Word bearbeitet der Skill `docx`. Nichts verlässt das Gerät über das Plugin: kein Netz, auch nicht für LibreOffice.
+Dokumente bearbeiten, ohne das Original anzufassen, für Cowork und den Code-Tab, ein lokaler MCP-Server (seit 8.0, vorher Teil von `apple` und `basis`). Claude holt eine Arbeitskopie je Thema in die Ablage, alle Runden laufen darin, ins Original geht sie erst auf ausdrückliches "übertragen". Mit dem Motor findet, liest, ändert und prüft Claude PowerPoint-Decks, Excel-Mappen und Word-Dokumente und zeigt sie als Vorschau. Neue Folien entstehen aus Musterfolien einer Vorlage oder mit den Skills `pptx`, `xlsx` und `docx` von Anthropic, danach werden sie mit `anlegen` zur Arbeitskopie. Nichts verlässt das Gerät über das Plugin: kein Netz, auch nicht für LibreOffice.
 
 Neutral und ohne Kontext: Das Plugin taugt auch für Kollegen mit Mac. Regeln eines Kunden oder Arbeitgebers (Vorlagen, Add-ins) gehören in den Kontextordner des Nutzers, nie in die Skills.
 
-Was das Plugin bewusst nicht kann: löschen, neue Dateien oder Ordner neben dem Original anlegen, das Original direkt bearbeiten, Word-Inhalte ändern (nur die Sprache).
+Was das Plugin bewusst nicht kann: löschen, neue Dateien oder Ordner neben dem Original anlegen, das Original direkt bearbeiten.
 
 ## Installation
 
@@ -18,23 +18,44 @@ Die Grundstufe braucht nur macOS und läuft gleich nach der Installation, die Ab
 
 ## Werkzeuge
 
-Der Server `server.py` (über `.mcp.json` mit dem Python der Command Line Tools, Unterbau `mcp_basis.py`) ruft die Skripte ohne Shell auf. Höchstens 12 Werkzeuge (`GRENZE_OFFICE` in `tests/test_server.py`).
+Der Server `server.py` (über `.mcp.json` mit dem Python der Command Line Tools, Unterbau `mcp_basis.py`) ruft die Skripte ohne Shell auf. Höchstens 15 Werkzeuge (`GRENZE_OFFICE` in `tests/test_server.py`).
 
 | Stufe | Grundstufe | Motor |
 |---|---|---|
-| lesen | `office_einstellungen` | `folien_finden`, `folien_lesen`, `folien_pruefen` |
-| schreiben | `arbeitskopie` (holen, anlegen, liste, zeigen, zuruecknehmen mit Motor), `sprache` (prüfen oder setzen, .pptx und .docx) | `folien_aendern`, `excel_skript`, `excel_fertig`, `office_vorschau` |
+| lesen | `office_einstellungen` | `folien_finden`, `folien_lesen`, `folien_pruefen`, `word_lesen` |
+| schreiben | `arbeitskopie` (holen, anlegen, liste, zeigen, zuruecknehmen mit Motor), `sprache` (prüfen oder setzen, .pptx und .docx) | `folien_aendern`, `excel_zellen`, `excel_skript`, `excel_fertig`, `word_aendern`, `office_vorschau` |
 | nachfrage | `arbeitskopie_uebertragen` (Arbeitskopie ins Original, Dialog von macOS mit `Achtung: Shared Folder` bei geteilten Ordnern), `office_einstellungen_schreiben` (Abschnitte der `config.json`, Dialog mit den Abschnitten) | |
 
 Mit `mcp_nur_lesen` bleiben die lesenden Werkzeuge. Fehlt der Motor, melden seine Werkzeuge das mit Installationszeile, die Grundstufe läuft weiter.
 
 **Runden und Änderungen von Hand (seit 8.1):** `excel_skript` und `folien_aendern` arbeiten auf dem aktuellen Stand der Arbeitskopie. Jede Runde läuft über `motor/stand.py`: Merkmale je Zelle, Format, Tabelle, Form, Text und Folie nach der letzten Runde liegen im Zustandsordner, Abweichungen meldet die nächste Runde als VON HAND und schützt sie. Die Änderung entsteht in einer Kopie im Temp-Ordner und geht nur ohne Überschneidung zurück (bei Excel auch ohne Verlust durch openpyxl), sonst HALT, `ueberschreiben` nur nach Ja des Nutzers. Danach stehen die geänderten Bereiche unter GEÄNDERT. `arbeitskopie` mit `aktion` zuruecknehmen setzt die letzte Runde zurück, solange niemand die Datei danach geändert hat. Bis 8.0 spielte `folien_aendern` die ganze Liste bei jedem Lauf auf das Original ab, dessen Zustand fällt beim ersten Lauf weg.
 
+**Werte in Excel (seit 8.6):** `excel_zellen` setzt Text, Zahl, Datum oder Formel in bestehende Zellen, ohne openpyxl. `motor/zellen.py` ändert nur die Stellen dieser Zellen im XML des Blatts. Dazu kommt ein Schalter in `workbook.xml`, und `calcChain.xml` entfällt, wenn eine Formel ersetzt wird (Excel baut sie neu auf). Alle anderen Teile der Datei bleiben Byte für Byte gleich. So bleiben Dropdowns und bedingte Formatierung neuerer Art, Tabellen, Formeln, Diagramme und Makros, und die Zelle behält ihr Format. Excel rechnet beim Öffnen neu (`fullCalcOnLoad`). Der Stand-Schutz ist derselbe wie bei `excel_skript`. Zeilen, Spalten, Überschriften von Tabellen und Matrixformeln ändert es nicht, das bleibt `excel_skript`.
+
+**Word (seit 8.6):** `word_aendern` ändert Stellen, Absätze und Tabellenzeilen direkt im XML (`motor/word.py`), als Runde mit demselben Schutz wie bei Excel und PowerPoint. Word hat keine festen Adressen: Jeder Absatz bekommt eine Kennung, die beim Abgleich mit dem letzten Stand mitwandert, auch wenn davor Absätze dazukommen. Text, Format und Inhalt (Bilder, Felder, Kommentare) zählen je Absatz getrennt. Was Word beim Speichern selbst setzt (rsid, Sprache, Prüfmarken, geteilte Läufe), zählt nicht. Längere Texte, die der Nutzer entfernt hat, kommen nicht als neuer Absatz zurück.
+
 **Neue Dateien (seit 8.2):** `arbeitskopie` mit `aktion` anlegen macht eine neue Datei zur Arbeitskopie ohne Original, aus einer Vorlage (.potx, .dotx, .xltx werden .pptx, .docx, .xlsx) oder so, wie ein Skill sie im Thema gebaut hat. Den Stand beim Anlegen hebt `ablage-ausgang/` im Datenordner auf, er steht in den Runden für das Original: So erkennt schon die erste Runde Änderungen von Hand, und Altlasten der Vorlage zählen in der Prüfung nicht. Danach setzt der Server die Sprache und prüft das Deck. Übertragen gibt es für neue Dateien nicht.
 
 **Gestaltung (seit 8.2):** `folien_pruefen` meldet zusätzlich als WARNUNG, ohne dass sie als Fund zählen: getippte Aufzählungszeichen, Schrift unter 10 pt, Formen über den Folienrand und Textfelder auf einer Form ohne eigenen Text. `folien_aendern` behebt das mit `absaetze` und `punkt` (echte Aufzählung) und mit `in_form` (Text in die Form, Textfeld weg). `sprache` ergänzt lang auch an Textstellen ohne Sprache, wie python-pptx sie schreibt. `stand.py` zählt einen Lauf ohne `a:rPr` wie einen mit leerem, so wird das keine Änderung von Hand.
 
 **Prüfung von Decks:** `folien_pruefen` prüft Zip, XML, Inhaltstypen, alle Verweise in allen Teilen, fehlende Ziele von Beziehungen und eingebettete Schriften ohne Datei (daran scheitert PowerPoint, die XSD-Prüfung merkt es nicht), dazu die bekannten Fallen. `[trash]/` von PowerPoint für Mac zählt nie. Die XSD-Prüfung nimmt `validate.py` aus `motor.pptx_validate` oder sucht den Skill pptx, den Cowork am Mac ablegt, und braucht `defusedxml` in der `.venv`.
+
+## Ohne MCP-Werkzeuge
+
+Sperrt eine Organisation lokale Server oder läuft die Session in der Cloud (claude.ai mit Verbindung zum Mac), ruft Claude dieselben Werkzeuge über `ohne_server.py` auf. Den Weg wählt es selbst, die Reihenfolge steht in `skills/dateien/references/ohne-server.md`, `python3 ohne_server.py diagnose` nennt ihn. Das gilt für alle Dateiarten.
+
+In einer Cloud-Session liegt das Plugin in der Cloud, die Dateien liegen am Mac. Damit beides zusammenkommt, braucht es eine Kopie von office in einem Ordner, den du zur Session hinzufügst: `<Ordner>/werkzeuge/office/`. Der Ordner liegt lokal, nicht in iCloud Drive, OneDrive oder SharePoint.
+
+**Anlegen und nachziehen**, im Terminal mit dem Paketordner:
+
+```bash
+python3 "<Paketordner>/plugins/pflege/paket.py" --werkzeuge "<Ordner>"
+```
+
+- Der Befehl kopiert die Skripte und `motor/` ohne Tests, schreibt nur Unterschiede und entfernt, was es in der Quelle nicht mehr gibt. `STAND.json` nennt Version und Commit. Synchronisierte Ordner lehnt er ab.
+- Quelle ist immer `plugins/office` im Repo. In der Kopie nichts ändern, der nächste Lauf überschreibt es.
+- Nach jedem Update von office einmal ausführen. `diagnose` nennt die Version der Kopie.
+- Einmal je Ablage richtet Claude `<Ablage>/.office-daten` ein (Herkunft der Arbeitskopien, Pfade am Mac für die Links).
 
 ## Skills
 
@@ -43,6 +64,7 @@ Mit `mcp_nur_lesen` bleiben die lesenden Werkzeuge. Fehlt der Motor, melden sein
 | `dateien` | Ablage je Thema, Holen, Übertragen, Aufräumen, Sprache, PDF aus HTML. Gilt für alle Formate |
 | `folien` | bestehende Decks finden, lesen, ändern, prüfen, Vorschau, Sprache nach jeder Änderung |
 | `excel` | bestehende Mappen ändern, prüfen, nachrechnen. Original vorher schließen, Excel öffnet nie zwei Mappen gleichen Namens |
+| `word` | bestehende Dokumente lesen und ändern, Änderungen des Nutzers bleiben |
 
 ## Aufbau
 
@@ -52,8 +74,9 @@ Mit `mcp_nur_lesen` bleiben die lesenden Werkzeuge. Fehlt der Motor, melden sein
 | `ablage.py` | Arbeitskopien: `holen`, `liste`, `zeigen`, `uebertragen` mit Stand-Schutz (Prüfsumme), Sperrdatei von Office und Sicherung. Nennt zu jeder Datei `Link Datei` und `Link Ordner` (computer://, Pfad am Mac) |
 | `sprache.py` | Sprache von .pptx und .docx prüfen und setzen, nur in der Ablage |
 | `office.py` | Vorschau (PDF, PNG) und Nachrechnen mit LibreOffice und pdftoppm, mit dem Python des Servers |
+| `ohne_server.py` | dieselben Werkzeuge ohne MCP, in der VM von Cowork oder über die Gerätebrücke, mit `diagnose` und `einrichten` |
 | `sperren.py` | gesperrte Orte und Regeln für `sandbox-exec`, gemeinsam für Server und `office.py` |
-| `motor/` | `finden.py`, `lesen.py`, `pruefen.py`, `aendern.py` mit `uebernehmen.py`, `excel.py`, `stand.py` (Runden, Änderungen von Hand, zurücknehmen), `gemeinsam.py`. Laufen mit der `.venv` (python-pptx, openpyxl, lxml, defusedxml) |
+| `motor/` | `finden.py`, `lesen.py`, `pruefen.py`, `aendern.py` mit `uebernehmen.py`, `excel.py`, `zellen.py` (Werte direkt im XML), `word.py`, `stand.py` (Runden, Änderungen von Hand, zurücknehmen), `gemeinsam.py`. Laufen mit der `.venv` (python-pptx, openpyxl, lxml, defusedxml) |
 | `kit_basis.py`, `mcp_basis.py` | gleich in `apple`, `chat` und `office`, nur zusammen ändern |
 
 ## Sandbox des Motors

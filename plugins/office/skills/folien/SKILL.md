@@ -1,12 +1,14 @@
 ---
 name: folien
-description: PowerPoint am Mac. Bestehende Decks finden, lesen, ändern und prüfen, Folien aus anderen Decks übernehmen, Vorschau als Bild, etwa Kommentare aus Mails oder Wünsche aus den Notizen einarbeiten. Auch neue Folien und OnePager in einer Firmenvorlage aus Musterfolien, und jede weitere Runde an einem Deck, das Claude neu gebaut hat. Gearbeitet wird in der Arbeitskopie (Skill dateien). Vor dem pptx-Skill bei allem mit PowerPoint. Nicht für Excel (Skill excel) oder Word (docx-Skill).
+description: PowerPoint am Mac. Bestehende Decks finden, lesen, ändern und prüfen, Folien aus anderen Decks übernehmen, Vorschau als Bild, etwa Kommentare aus Mails oder Wünsche aus den Notizen einarbeiten. Auch neue Folien und OnePager in einer Firmenvorlage aus Musterfolien, und jede weitere Runde an einem Deck, das Claude neu gebaut hat. Gearbeitet wird in der Arbeitskopie (Skill dateien). Vor dem pptx-Skill bei allem mit PowerPoint. Nicht für Excel (Skill excel) oder Word (Skill word).
 argument-hint: [Deck oder Auftrag]
 ---
 
 # folien
 
-Decks ändern, ohne das Original anzufassen. Die Werkzeuge kommen vom MCP-Server `office` und laufen am Mac, in Cowork wie im Code-Tab. Holen, Anlegen, Ablage je Thema und Übertragen ins Original regelt der Skill `dateien`, hier geht es um den Inhalt. Neue Folien entstehen nach dem Abschnitt Neue Folien unten. Der Nutzer prüft in PowerPoint, nicht im Chat. Fehlen die Werkzeuge, weil die Organisation lokale Server sperrt: erst `${CLAUDE_PLUGIN_ROOT}/skills/dateien/references/ohne-server.md` lesen, dort steht der Aufruf über Bash.
+Decks ändern, ohne das Original anzufassen. Die Werkzeuge kommen vom MCP-Server `office` und laufen am Mac, in Cowork wie im Code-Tab. Holen, Anlegen, Ablage je Thema und Übertragen ins Original regelt der Skill `dateien`, hier geht es um den Inhalt. Neue Folien entstehen nach dem Abschnitt Neue Folien unten. Der Nutzer prüft in PowerPoint, nicht im Chat.
+
+**Fehlen die Werkzeuge** (Organisation sperrt lokale Server, Cloud-Session mit Verbindung zum Mac): ohne Rückfrage den nächsten Weg nehmen. Erst `${CLAUDE_PLUGIN_ROOT}/skills/dateien/references/ohne-server.md` lesen, dort stehen Erkennung und Aufruf. Reihenfolge: 1. MCP-Werkzeuge von `office`. 2. `ohne_server.py` per Bash, wenn die Ordner dort eingebunden sind. 3. `ohne_server.py` per `device_bash` aus `werkzeuge/office` in einem eingebundenen Ordner. 4. Erst wenn nichts davon geht: sagen, was fehlt, und die fertigen Texte zum Eintragen liefern (Folie, Form, Text). Das Deck nie in die Cloud-Umgebung hochladen und nie mit eigenen Skripten ändern.
 
 | Werkzeug | Zweck | Stufe |
 |---|---|---|
@@ -19,7 +21,7 @@ Decks ändern, ohne das Original anzufassen. Die Werkzeuge kommen vom MCP-Server
 ## Regeln
 
 - Nur diese Werkzeuge, kein eigenes `soffice`, keine eigenen Skripte am Original. Scheitert ein Werkzeug, den Fehler zeigen, nicht mit Varianten wiederholen. Meldet es, dass der Motor fehlt, den Hinweis weitergeben: Holen, Übertragen und `sprache` gehen trotzdem.
-- Pfade für `folien_lesen` und `folien_pruefen` als Pfade am Mac (`/Users/...`), wie `folien_finden` oder `arbeitskopie` sie nennen, nie Pfade der Cowork-VM. `folien_aendern` und `office_vorschau` nehmen `thema`, `datei` und `bereich` wie `arbeitskopie`.
+- Pfade für `folien_lesen` und `folien_pruefen` als Pfade am Mac (`/Users/...`), wie `folien_finden` oder `arbeitskopie` sie nennen, nie Pfade der Cowork-VM (Ausnahme: der Weg über `ohne_server.py`). `folien_aendern` und `office_vorschau` nehmen `thema`, `datei` und `bereich` wie `arbeitskopie`.
 - `folien_aendern` braucht eine Arbeitskopie aus `arbeitskopie` mit `aktion` holen (Original) oder anlegen (neue Datei). **Jede weitere Runde läuft darüber, auch an einem Deck, das Claude neu gebaut hat.** Nie neu bauen und Änderungen des Nutzers nachbauen.
 - **Jede Runde beginnt mit dem aktuellen Stand der Arbeitskopie, frisch gelesen** (`folien_lesen` auf die Arbeitskopie, nie ein Stand aus dem Chat). Die Liste enthält nur die neuen Wünsche, frühere Runden stecken schon in der Datei, nie eine alte Liste erneut schicken. Foliennummern wie `folien_lesen` sie jetzt zeigt.
 - **Änderungen des Nutzers gelten.** Hat er die Arbeitskopie seit deiner letzten Runde geändert, meldet `folien_aendern` das (VON HAND) und baut darauf auf. Ändere nur, was der neue Auftrag verlangt. Würde ein Eintrag eine Änderung von Hand überschreiben, schreibt das Werkzeug nichts (HALT): den Nutzer fragen, `ueberschreiben` nur nach seinem Ja und dann in der Übergabe nennen.

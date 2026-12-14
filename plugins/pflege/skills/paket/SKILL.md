@@ -17,7 +17,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/paket.py" --apply              # schreibt setting
 python3 "${CLAUDE_PLUGIN_ROOT}/paket.py" --pruefen            # Skills, gleiche Dateien, Sicherheit, Doku, Vorlagen, Persönliches
 python3 "${CLAUDE_PLUGIN_ROOT}/paket.py" --zips "<Ordner>"    # ZIP je Plugin aus dem letzten Commit
 python3 "${CLAUDE_PLUGIN_ROOT}/paket.py" --instructions       # Text für Instructions for Claude nach einrichtung/
+python3 "${CLAUDE_PLUGIN_ROOT}/paket.py" --werkzeuge "<Ordner>"  # Kopie von office nach <Ordner>/werkzeuge/office
 ```
+
+`--werkzeuge` hält die Kopie von `office` für Cloud-Sessions mit Verbindung zum Mac aktuell (README von office, Abschnitt Ohne MCP-Werkzeuge). Es nimmt den Arbeitsstand, schreibt nur Unterschiede und lehnt synchronisierte Ordner ab. Ist der Ordner für diese Instanz gesperrt, den Befehl ausgeschrieben nennen: Der Nutzer führt ihn im Terminal aus.
 
 `--pruefen` vergleicht `kit_basis.py` und `mcp_basis.py` samt Tests in `apple`, `chat` und `office` und in den Plugins der eigenen Marketplaces aus `eigene_plugins` der Einrichtung. Kann diese Instanz einen eigenen Marketplace nicht lesen, steht dort eine INFO: Den Vergleich macht dann die Instanz, die ihn lesen darf.
 
@@ -41,4 +44,5 @@ Meldet der Trockenlauf eine eigene `CLAUDE.md` des Nutzers, nichts überschreibe
    Ändert sich die Version von ha-mcp (`PAKET_STANDARD` in `service/ha_start.py` oder `paket` in der `config.json` von service), vorher der Rauchtest außerhalb der Sandbox: `/Library/Developer/CommandLineTools/usr/bin/python3 "${CLAUDE_PLUGIN_ROOT}/../service/ha_start.py" --rauchtest ha-mcp@<version>`. Nur bei "Rauchtest bestanden" weiter, sonst die Fehlerzeile nennen und die alte Version lassen.
 2. Version in `.claude-plugin/plugin.json` jedes geänderten Plugins erhöhen, `CHANGELOG.md` ergänzen, committen.
 3. Ausgerollt wird über GitHub: Tag `v<Paketversion>` auf den Commit, dann Push von `main` und Tag nach `origin`. Push nur nach Ja des Nutzers. Ein Marketplace mit Sync automatically holt die neue Version nach dem Push selbst.
-4. ZIPs mit `--zips` nur auf Wunsch, für hochgeladene Plugins (in der Seitenleiste oben unter Plugins oder Anpassen gegen das neue ZIP tauschen, nicht über Einstellungen > Plugins). Ein ZIP gleicher Version bleibt liegen, meldet das Skript nicht committete Änderungen, erst committen.
+4. Hat sich `office` geändert und gibt es eine Kopie für Cloud-Sessions: `--werkzeuge` mit ihrem Ordner, sonst arbeitet die Gerätebrücke mit dem alten Stand.
+5. ZIPs mit `--zips` nur auf Wunsch, für hochgeladene Plugins (in der Seitenleiste oben unter Plugins oder Anpassen gegen das neue ZIP tauschen, nicht über Einstellungen > Plugins). Ein ZIP gleicher Version bleibt liegen, meldet das Skript nicht committete Änderungen, erst committen.

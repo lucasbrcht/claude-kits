@@ -12,6 +12,9 @@ für den Upload.
                                    und office, Cloud-Ordner in den Vorlagen, Persönliches in versionierten Dateien
   python3 paket.py --zips ORDNER   je Plugin <name>-<version>.zip aus dem letzten Commit, ohne tests/, kit.json und
                                    was .gitattributes des Plugins mit export-ignore ausnimmt (eigene Plugins dazu)
+  python3 paket.py --werkzeuge ORDNER
+                                   Kopie von office (ohne_server.py mit Motor, ohne Tests) nach ORDNER/werkzeuge/office,
+                                   für Cloud-Sessions mit Gerätebrücke. Nach jeder neuen Version von office erneut
   python3 paket.py --instructions  Text für Instructions for Claude: Profil ohne nur-code-Teile nach
                                    <Kontextordner>/einrichtung/instructions.md (wie der Skill einrichten)
   python3 paket.py --einrichtung NAME ...
@@ -85,6 +88,10 @@ SERVER_DATEIEN = {"apple": "server.py", "chat": "server.py", "office": "server.p
 SERVER_PLUGINS = tuple(SERVER_DATEIEN)
 DOKU_TEST = "tests/test_doku.py"
 DOKU_ZEIT = 120
+# Kopie von office für Cloud-Sessions mit Gerätebrücke (--werkzeuge), wie KOPIE und STAND in office/ohne_server.py
+WERKZEUGE_PLUGIN = "office"
+WERKZEUGE_ORT = "werkzeuge/office"
+WERKZEUGE_STAND = "STAND.json"
 
 
 class KitFehler(Exception):
@@ -713,16 +720,82 @@ def cmd_zips(ziel: str) -> int:
     return fehler
 
 
+def werkzeug_dateien() -> dict:
+    """{Pfad in der Kopie: Inhalt} des Plugins office für ohne_server.py: Skripte, Motor und die Vorlage der config.json.
+    Ohne Tests, Skills (die lädt die App) und Manifest."""
+    quelle = PLUGINS / WERKZEUGE_PLUGIN
+    dateien = sorted([*quelle.glob("*.py"), *(quelle / "motor").glob("*.py"), quelle / "config.example.json"])
+    if not (quelle / "ohne_server.py").is_file():
+        raise KitFehler(f"{quelle / 'ohne_server.py'} fehlt")
+    return {str(d.relative_to(quelle)): d.read_bytes() for d in dateien}
+
+
+def cmd_werkzeuge(ordner: str) -> int:
+    """Kopie von office nach <ORDNER>/werkzeuge/office, gleich mit diesem Paketordner. Schreibt nur Unterschiede und
+    entfernt nur, was eine frühere Kopie dort angelegt hat (STAND.json)."""
+    basis = Path(ordner).expanduser()
+    if not basis.is_dir():
+        raise KitFehler(f"{basis} gibt es nicht")
+    basis = basis.resolve()
+    if any(o in str(basis) for o in CLOUD_ORTE + ("OneDrive", "SharePoint", "Dropbox")) \
+            or any(basis == o or o in basis.parents for o in (Path.home() / "Desktop", Path.home() / "Documents")):
+        raise KitFehler(f"{basis} kann mit einer Cloud synchronisiert sein. Einen Ordner nehmen, der nur lokal liegt")
+    ziel = basis / WERKZEUGE_ORT
+    if ziel.is_symlink() or ziel.parent.is_symlink():
+        raise KitFehler(f"{ziel} ist ein Verweis")
+    marke = ziel / WERKZEUGE_STAND
+    alt = load_json(marke, str(marke)) if marke.is_file() else {}
+    if ziel.exists() and any(ziel.iterdir()) and not isinstance(alt.get("dateien"), list):
+        raise KitFehler(f"{ziel} ist nicht leer und stammt nicht von paket.py. Nichts geschrieben")
+    neu = werkzeug_dateien()
+    for rel in alt.get("dateien", []):
+        if Path(rel).is_absolute() or ".." in Path(rel).parts:
+            raise KitFehler(f"{marke}: {rel} liegt nicht in der Kopie. Nichts geschrieben")
+    geaendert = [rel for rel, daten in neu.items()
+                 if not (ziel / rel).is_file() or (ziel / rel).read_bytes() != daten]
+    weg = [rel for rel in alt.get("dateien", []) if rel not in neu and (ziel / rel).is_file()]
+    version = load_json(PLUGINS / WERKZEUGE_PLUGIN / ".claude-plugin" / "plugin.json", "plugin.json").get("version")
+    if not geaendert and not weg and alt.get("version") == version:
+        print(f"Unverändert: {ziel} ist gleich mit {WERKZEUGE_PLUGIN} {version} ({len(neu)} Dateien).")
+        return 0
+    for rel in geaendert:
+        atomic_write(ziel / rel, neu[rel])
+    for rel in weg:
+        (ziel / rel).unlink()
+    write_json(marke, {"_hinweis": "Kopie von office, geschrieben von paket.py --werkzeuge. Nicht von Hand ändern.",
+                       "version": version, "stand": git_stand(PLUGINS / WERKZEUGE_PLUGIN), "dateien": sorted(neu)})
+    print(f"Kopiert: {WERKZEUGE_PLUGIN} {version} nach {ziel}, {len(geaendert)} Datei(en) geschrieben, {len(weg)} "
+          "entfernt.")
+    return 0
+
+
+def git_stand(ordner: Path) -> str:
+    """Kurzer Commit des Plugins, mit Zusatz bei nicht committeten Änderungen, ohne Git unbekannt."""
+    def git(*args):
+        try:
+            return subprocess.run(["git", "-C", str(ordner), *args], capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            return None
+    commit = git("rev-parse", "--short", "HEAD")
+    if commit is None or commit.returncode:
+        return "unbekannt"
+    offen = git("status", "--porcelain", "--", ".")
+    return commit.stdout.strip() + (" mit nicht committeten Änderungen" if offen and offen.stdout.strip() else "")
+
+
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap =argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--apply", action="store_true", help="settings.json und CLAUDE.md schreiben")
     ap.add_argument("--pruefen", action="store_true", help="Skills, gleiche Dateien und Persönliches prüfen")
     ap.add_argument("--zips", metavar="ORDNER", help="ZIP je Plugin für den Upload bauen")
+    ap.add_argument("--werkzeuge", metavar="ORDNER", help="Kopie von office nach ORDNER/werkzeuge/office")
     ap.add_argument("--instructions", action="store_true", help="Text für Instructions for Claude schreiben")
     ap.add_argument("--einrichtung", metavar="NAME",
                     help="zweite Instanz: einrichtung.<NAME>.json statt einrichtung.json (im Terminal immer angeben)")
     a = ap.parse_args(argv)
     try:
+        if a.werkzeuge:  # braucht keine Einrichtung, gilt für beide Instanzen gleich
+            return cmd_werkzeuge(a.werkzeuge)
         waehle_einrichtung(einrichtung_name(a.einrichtung))
         if EINRICHTUNG_NAME:
             print(f"Einrichtung: {CONFIG.name}")

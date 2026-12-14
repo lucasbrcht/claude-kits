@@ -2,6 +2,18 @@
 
 Je Version, was sich für Nutzer ändert. Behobene Rückmeldungen mit der Nummer des Issues.
 
+## v8.9.0 (14.12.2026)
+
+`office` 8.6.0, `pflege` 7.3.0. Befund aus dem Alltag: In claude.ai mit Verbindung zum Mac fehlten die Werkzeuge von office, Claude blieb bei einer Excel-Mappe stehen und fragte nach. `excel_skript` hätte sie auch nicht speichern können, weil openpyxl ihre Dropdowns verliert.
+
+- **Nächster Weg ohne Rückfrage (office):** Fehlen die MCP-Werkzeuge, nimmt Claude selbst den nächsten: `ohne_server.py` per Bash, sonst über die Gerätebrücke (`device_bash`) aus einem eingebundenen Ordner. Erst wenn nichts geht, sagt es, was fehlt, und liefert fertige Werte zum Eintragen. Das gilt für alle Dateiarten, auch Word, PDF und Text. Arbeitskopie, Stand-Schutz und Übertragen erst auf "übertragen" bleiben, Dateien gehen nie zum Bearbeiten in die Cloud-Umgebung.
+- **Neues Werkzeug `excel_zellen` (office):** Setzt Text, Zahl, Datum oder Formel in bestehende Zellen, nach Adresse oder nach Tabelle, Zeile und Spaltenname. Es ändert nur diese Zellen direkt in der Datei: Dropdowns, bedingte Formatierung, Tabellen, Formeln und Formate bleiben. Passt ein Wert nicht zum Dropdown, nennt es die erlaubten.
+- **Word mit Schutz zwischen den Runden (office):** Neuer Skill `word` mit `word_lesen` und `word_aendern`. Claude ändert einzelne Stellen, Absätze und Tabellenzeilen in der Arbeitskopie. Was der Nutzer zwischen zwei Runden selbst geändert hat, erkennt das Werkzeug und überschreibt es nur nach seinem Ja. Die letzte Runde lässt sich zurücknehmen, wie bei Excel und PowerPoint. Bisher lief Word über den docx-Skill ohne diesen Schutz.
+- **Verlust bei `excel_skript` (office):** Betrifft der Auftrag nur Werte, wechselt Claude ohne Rückfrage auf `excel_zellen`.
+- **`diagnose` (office):** nennt den Weg, die Version, was je Dateiart geht und welche Ordner eingebunden sind. `einrichten --mac` leitet Claude aus der Ordnerliste der Session ab.
+- **Kopie für Cloud-Sessions (pflege):** `paket.py --werkzeuge "<Ordner>"` legt office nach `<Ordner>/werkzeuge/office` und hält es aktuell. Nicht in iCloud Drive, OneDrive oder SharePoint.
+- **Update:** Claude einmal mit Cmd+Q beenden und neu öffnen. Für claude.ai mit Verbindung zum Mac einmal `--werkzeuge` im Terminal ausführen und den Ordner zur Session hinzufügen.
+
 ## v8.8.1 (14.12.2026)
 
 `apple` 8.3.2, `basis` 8.2.3. Befund aus dem Alltag: Der Text neuer Mails kam beim Empfänger als Zitat an (`>` im Text-Teil), mit Anhang dazu in fester, kleiner Schrift. Im Entwurfsfenster war beides nicht zu sehen.

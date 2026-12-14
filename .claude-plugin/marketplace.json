@@ -18,7 +18,7 @@
     {
       "name": "office",
       "source": "./plugins/office",
-      "description": "Dokumente in Arbeitskopien bearbeiten, zurück ins Original auf ausdrückliches übertragen, Sprache von Folien prüfen, mit Motor PowerPoint und Excel ändern, ein lokaler Server am Mac"
+      "description": "Dokumente in Arbeitskopien bearbeiten, zurück ins Original auf ausdrückliches übertragen, Sprache von Folien prüfen, mit Motor PowerPoint, Excel und Word ändern, ein lokaler Server am Mac"
     },
     {
       "name": "chat",
