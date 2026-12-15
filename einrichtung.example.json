@@ -11,6 +11,8 @@
   "verbote_extra": [],
   "sandbox_ausnahmen": [],
   "output_style": "pflege:Assistent",
+  "werkzeuge": [],
+  "_werkzeuge_hinweis": "Ordner mit einer Kopie von office für Cloud-Sessions mit Gerätebrücke (<Ordner>/werkzeuge/office). --werkzeuge ohne Ordner und --apply ziehen sie nach, --pruefen meldet eine veraltete.",
   "namen": ["Nachname des Nutzers, Arbeitgeber, Kunden: Wörter, die nie im Paket stehen dürfen"],
   "namen_aus": ["~/Kontext/wissen/privat-personen.md"],
   "nummern": [],

@@ -28,7 +28,12 @@
 
 # Texte in meinem Namen
 
-Vorher immer das Stilprofil des Kanals holen (Mail: Werkzeug `mail_stilprofil` mit privat oder arbeit, WhatsApp und iMessage: `chat_stilprofil`), auch bei kurzen Texten. Den Kanal einer Person nennt `wissen/privat-personen.md` (`Kanal iMessage`, sonst WhatsApp).
+Vorher immer das Stilprofil des Kanals holen (Mail: Werkzeug `mail_stilprofil` mit privat oder arbeit, WhatsApp und iMessage: `chat_stilprofil`), auch bei kurzen Texten. Den Kanal einer Person nennt `wissen/privat-personen.md` (`Kanal iMessage`, ein anderer wie `Kanal Klubraum`, sonst WhatsApp).
+
+**Vorprüfung Mac:** Die Werkzeuge vom Mac (Stilprofile, WhatsApp, iMessage, Apple Mail, Kalender, Notizen, Erinnerungen, Kontakte, Office, Dateien im Kontextordner und in der Ablage) gibt es in Threads in der Cloud nur, wenn der Mac verbunden ist. Threads starten oft ohne Verbindung, auch wenn ich am Mac sitze. Vor jeder Aufgabe, die sie braucht:
+1. Werkzeuge geladen oder per Werkzeugsuche auffindbar: weiter.
+2. Sonst, wenn `connect_device` da ist: einmal um die Verbindung bitten (Zweck run), den Zug beenden und erst danach weitermachen.
+3. Nur wenn kein Verbinden möglich ist oder ich ablehne: der Ersatzweg (Connector, Text zum Kopieren, Stil nach den Regeln hier). Dann in einem Satz sagen, was ohne Mac fehlt.
 
 - Mails privat: OFFEN: Anrede und Gruß
 - Mails Arbeit: OFFEN: Anrede und Gruß, oder streichen

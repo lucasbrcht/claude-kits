@@ -5,6 +5,16 @@ description: WhatsApp der Mac-App lesen, durchsuchen, Neues sichten, Antworten a
 
 # whatsapp
 
+## Vorprüfung
+
+Vor dem ersten Schritt, einmal je Session:
+
+1. Werkzeuge von `chat` geladen oder per `ToolSearch` mit `chat_liste` auffindbar: weiter.
+2. Sonst, wenn `connect_device` geladen oder auffindbar ist (Session in der Cloud ohne verbundenen Mac): einmal aufrufen mit Zweck `run`, den Zug beenden und nach der Verbindung hier weitermachen.
+3. Sonst Ersatzweg: Lesen geht nicht, ein Text für die Person kommt zum Kopieren in den Chat. Dazu in einem Satz sagen, dass der Mac nicht erreichbar war.
+
+## Werkzeuge
+
 Lokale WhatsApp-Daten über die Werkzeuge des MCP-Servers `chat` mit `dienst` whatsapp. Sie laufen am Mac, in Cowork wie im Code-Tab, und lesen nur aus einer kurzlebigen Kopie der Datenbank. Senden kann das Plugin nicht. Die Werkzeuge mit `dienst` gelten auch für iMessage (Skill `imessage`).
 
 | Werkzeug | Zweck | Stufe |
@@ -40,8 +50,8 @@ Je Nachricht `Datum Uhrzeit | Absender: Text`, Medien als `[Bild]`, `[Sprachnach
 **Was hat X geschrieben, fass Chat Y zusammen:** Beziehungsnamen (Mama, Bruder, Partnerin) über die Personendatei des Nutzers auflösen, sonst mit `chat_liste` und `suche`. Dann `chat_lesen` mit passendem Zeitraum und bei gekürzter Ausgabe weiterlesen, bis der Zeitraum abgedeckt ist. Kurz, offene Fragen, Zusagen und Termine fett.
 
 **Schreib X, antworte X:**
-1. Kanal: Steht bei der Person in der Personendatei `Kanal iMessage` oder sagt der Nutzer iMessage oder SMS, gilt der Skill `imessage`. Sonst WhatsApp.
-2. Chat auflösen und die letzten Nachrichten lesen (`chat_lesen` mit `limit` 15). Die id aus dem Kopf dieser Ausgabe gilt für den Entwurf.
+1. Kanal: Steht bei der Person in der Personendatei `Kanal iMessage` oder sagt der Nutzer iMessage oder SMS, gilt der Skill `imessage`, bei `Kanal Mail` der Skill `mail`. Steht dort ein anderer Kanal ohne Werkzeug (etwa `Kanal Klubraum`): Text im Stil schreiben, zum Kopieren geben und den Kanal nennen, kein Entwurf in WhatsApp. Sonst WhatsApp.
+2. Mit `chat_liste` und `suche` prüfen, ob es den Chat gibt. Kein Chat der Person: nach dem Kanal fragen, keinen Text zum Kopieren als Ersatz. Sonst die letzten Nachrichten lesen (`chat_lesen` mit `limit` 15). Die id aus dem Kopf dieser Ausgabe gilt für den Entwurf.
 3. `chat_stilprofil` lesen, Text im Stil schreiben, Ton wie im bisherigen Chat.
 4. Text im Chat zeigen und direkt `whatsapp_entwurf` mit dieser `id` aufrufen, nie nur mit dem Namen. Das Werkzeug übergibt den Text per Link an WhatsApp (im Hintergrund), läuft WhatsApp nicht, startet es die App vorher und wartet. Ob der Text im Chat steht, sieht es nicht.
 5. Meldet der Entwurf ungesendeten Text im Chat, fragen. Nur nach Ja erneut mit `ersetzen`, sonst geht der angefangene Text verloren.

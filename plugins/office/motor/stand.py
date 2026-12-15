@@ -67,10 +67,6 @@ def kurz(text) -> str:
     return hashlib.blake2b(str(text).encode("utf-8", "surrogatepass"), digest_size=6).hexdigest()
 
 
-def art_von(schluessel: str) -> str:
-    return schluessel.rsplit("#", 1)[1]
-
-
 def teile(schluessel: str) -> tuple:
     """(Ort, Ref, Art) aus Ort!Ref#Art. Der Ort (Blattname) kann ! enthalten, Ref und Art nie."""
     vorn, art = schluessel.rsplit("#", 1)

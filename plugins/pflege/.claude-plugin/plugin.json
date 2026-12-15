@@ -1,7 +1,7 @@
 {
   "name": "pflege",
   "displayName": "Pflege",
-  "version": "7.3.0",
+  "version": "7.4.0",
   "description": "Nur für den Betreuer im Code-Tab: paket.py für Einstellungen, CLAUDE.md der Instanz, Prüfung (mit SICHERHEIT.md und Doku-Tests) ZIPs und die Kopie von office für Cloud-Sessions, Skills paket und rueckmeldungen, Output-Style Assistent.",
   "author": {
     "name": "Lucas Bracht"

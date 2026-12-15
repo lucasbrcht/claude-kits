@@ -5,6 +5,16 @@ description: Apple Erinnerungen: offene Aufgaben zeigen, suchen, Erledigtes zeig
 
 # erinnerungen
 
+## Vorprüfung
+
+Vor dem ersten Schritt, einmal je Session:
+
+1. Werkzeuge von `apple` geladen oder per `ToolSearch` mit `erinnerungen_lesen` auffindbar: weiter.
+2. Sonst, wenn `connect_device` geladen oder auffindbar ist (Session in der Cloud ohne verbundenen Mac): einmal aufrufen mit Zweck `run`, den Zug beenden und nach der Verbindung hier weitermachen.
+3. Sonst der Weg unter Ohne die Werkzeuge. Dazu in einem Satz sagen, dass der Mac nicht erreichbar war.
+
+## Werkzeuge
+
 Apple Erinnerungen über die Werkzeuge des MCP-Servers `apple`. Sie laufen am Mac, in Cowork wie im Code-Tab. Nie über EventKit, die Datenbank oder ein eigenes Skript.
 
 **Ohne die Werkzeuge** (die Organisation sperrt lokale MCP-Server, `ToolSearch` mit `erinnerung_anlegen` findet nichts): Nur wenn `_ausgang/erinnerungen.json` in der Ablage schon existiert (dann ist der Kurzbefehl eingerichtet und gelaufen), anlegen, abhaken und verschieben als JSON-Datei je Auftrag in `_ausgang/`, offene Aufgaben aus `_ausgang/erinnerungen.json`. Fehlt die Datei, keine Aufträge ablegen: sagen, dass die Werkzeuge für Erinnerungen fehlen, und die Aufgaben im Chat als Liste nennen. Ausgeführt wird erst, wenn der Nutzer am Mac den Kurzbefehl Claude-Ausgang startet und die Liste bestätigt. Schema und Ablauf in `${CLAUDE_PLUGIN_ROOT}/referenzen/ausgang.md`. Die Grundregeln und die Regeln zur Liste Aufgaben gelten unverändert.

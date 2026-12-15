@@ -247,6 +247,14 @@ class Pruefungen(PaketTest):
         vorlage.write_text("{", encoding="utf-8")
         self.assertEqual(paket.cloud_pruefung()[0][0], "FEHLER")
 
+    def test_versionen(self):
+        self.assertEqual(paket.versionen_pruefung()[0][0], "OK")
+        (self.plugin / "DATENBLATT.md").write_text("# Datenblatt\nStand: 2026-12-01 · Version 1.2.0\n", encoding="utf-8")
+        with mock.patch.dict(paket.SERVER_DATEIEN, {"demo": "server.py"}):
+            (self.plugin / "server.py").write_text('VERSION = "1.1.0"\n', encoding="utf-8")
+            msgs = paket.versionen_pruefung()
+        self.assertEqual(msgs, [("FEHLER", "demo/server.py: Version 1.1.0, plugin.json hat 1.2.0")])
+
     def test_gleiche_dateien(self):
         for pl, inhalt in (("chat", "a"), ("apple", "b")):
             (self.paket / "plugins" / pl).mkdir(parents=True)
@@ -417,6 +425,28 @@ class Werkzeuge(PaketTest):
         self.assertIn("stammt nicht von paket.py", str(x.exception))
         self.assertEqual(self.inhalt(), ["fremd.py"])
 
+    def test_ordner_aus_der_einrichtung(self):
+        """Ohne ORDNER nimmt --werkzeuge die Ordner aus werkzeuge, --pruefen meldet und --apply zieht nach."""
+        fehler = io.StringIO()
+        with contextlib.redirect_stderr(fehler):
+            self.assertEqual(paket.main(["--werkzeuge"]), 2)
+        self.assertIn("keine Ordner unter werkzeuge", fehler.getvalue())
+        self.einrichtung({"werkzeuge": [str(self.ort)]})
+        self.assertIn(("WARNUNG", f"Kopie von office in {self.ort}: Stand keine, Paket hat 1.0.0. Nachziehen mit "
+                                  "paket.py --werkzeuge"), paket.werkzeuge_pruefung())
+        code, out = self.lauf(paket.main, ["--werkzeuge"])
+        self.assertEqual(code, 0, out)
+        self.assertIn("ohne_server.py", self.inhalt())
+        self.assertEqual(paket.werkzeuge_veraltet(paket.lade_einrichtung()), [])
+        (self.office / ".claude-plugin" / "plugin.json").write_text('{"version": "1.1.0"}', encoding="utf-8")
+        self.assertEqual(paket.werkzeuge_veraltet(paket.lade_einrichtung()), [(str(self.ort), "1.0.0")])
+        _code, out = self.lauf(paket.cmd_einrichten, False)
+        self.assertIn("Stand 1.0.0, Paket hat 1.1.0", out)
+        self.assertEqual(json.loads((self.kopie / "STAND.json").read_text(encoding="utf-8"))["version"], "1.0.0")
+        self.lauf(paket.cmd_einrichten, True)
+        self.assertEqual(json.loads((self.kopie / "STAND.json").read_text(encoding="utf-8"))["version"], "1.1.0")
+        self.assertEqual(paket.werkzeuge_pruefung()[0][0], "OK")
+
     def test_namen_wie_in_ohne_server(self):
         """Ort und Datei mit dem Stand stehen in zwei Plugins, beide müssen gleich sein."""
         text = (Path(paket.__file__).resolve().parent.parent / "office" / "ohne_server.py").read_text(encoding="utf-8")
@@ -474,7 +504,7 @@ class EchtesPaket(unittest.TestCase):
 
     def test_pruefungen_ohne_fehler(self):
         msgs = (paket.skill_pruefung() + paket.gleichstand_pruefung({}) + paket.sicherheit_pruefung()
-                + paket.doku_pruefung() + paket.cloud_pruefung())
+                + paket.doku_pruefung() + paket.cloud_pruefung() + paket.versionen_pruefung())
         self.assertEqual([t for s, t in msgs if s == "FEHLER"], [])
 
 

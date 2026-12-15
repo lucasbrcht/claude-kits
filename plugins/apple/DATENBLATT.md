@@ -1,5 +1,5 @@
 # Datenblatt Plugin apple
-Stand: 2026-12-14 · Version 8.3.2
+Stand: 2026-12-15 · Version 8.4.0
 
 Was das Plugin tut, welche Daten es berührt, wo sie liegen und wo die Grenzen sind. Einzelheiten zu Gefahren und Gegenmaßnahmen stehen in `SICHERHEIT.md` des Pakets, Aufbau und Einstellungen in `README.md`.
 

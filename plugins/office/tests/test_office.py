@@ -10,14 +10,12 @@ import io
 import json
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
 import urllib.parse
 import zipfile
 from pathlib import Path
-from unittest import mock
 
 PLUGIN = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PLUGIN))

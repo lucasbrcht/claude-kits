@@ -12,9 +12,10 @@ für den Upload.
                                    und office, Cloud-Ordner in den Vorlagen, Persönliches in versionierten Dateien
   python3 paket.py --zips ORDNER   je Plugin <name>-<version>.zip aus dem letzten Commit, ohne tests/, kit.json und
                                    was .gitattributes des Plugins mit export-ignore ausnimmt (eigene Plugins dazu)
-  python3 paket.py --werkzeuge ORDNER
+  python3 paket.py --werkzeuge [ORDNER]
                                    Kopie von office (ohne_server.py mit Motor, ohne Tests) nach ORDNER/werkzeuge/office,
-                                   für Cloud-Sessions mit Gerätebrücke. Nach jeder neuen Version von office erneut
+                                   für Cloud-Sessions mit Gerätebrücke. Ohne ORDNER alle Ordner unter werkzeuge der
+                                   Einrichtung. --apply zieht diese Kopien mit nach, --pruefen meldet veraltete
   python3 paket.py --instructions  Text für Instructions for Claude: Profil ohne nur-code-Teile nach
                                    <Kontextordner>/einrichtung/instructions.md (wie der Skill einrichten)
   python3 paket.py --einrichtung NAME ...
@@ -50,7 +51,7 @@ CLAUDE_MD_MARKE = "<!-- Erzeugt von paket.py aus "  # nur eine so markierte CLAU
 PROFIL = "profil.md"
 NAME_RE = re.compile(r"[a-z][a-z0-9-]*")
 LISTEN = ("gesperrt", "rechte_extra", "fragen_extra", "verbote_extra", "sandbox_ausnahmen", "namen", "namen_aus",
-          "nummern", "ignorieren")
+          "nummern", "ignorieren", "werkzeuge")
 FELDER = ("settings", "kontext", "plugins", "eigene_plugins", "output_style") + LISTEN
 SANDBOX_SPERRE = ("[a-zA-Z0-9_]*", ".venv", ".claude", ".git/hooks", ".git/config")  # Bash schreibt hier nie
 SCHREIBWORT_RE = re.compile(r"(?<![\w-])(?:send|reply|forward|replace)(?![\w-])")
@@ -642,9 +643,66 @@ def persoenlich_pruefung(cfg: dict = None) -> list:
 
 # ---------- Ablauf ----------
 
+def versionen_pruefung() -> list:
+    """Version je Plugin gleich in plugin.json, VERSION des Servers und Kopf des DATENBLATT.md."""
+    msgs, n = [], 0
+    for ordner in plugin_ordner():
+        soll = load_json(ordner / ".claude-plugin" / "plugin.json", f"plugin.json von {ordner.name}").get("version")
+        quellen = [(SERVER_DATEIEN.get(ordner.name, ""), re.compile(r'^VERSION = "([^"]+)"', re.M)),
+                   ("DATENBLATT.md", re.compile(r"^Stand: .*Version (\S+)", re.M))]
+        for datei, muster in quellen:
+            pfad = ordner / datei
+            if not datei or not pfad.is_file():
+                continue
+            m = muster.search(pfad.read_text(encoding="utf-8"))
+            n += 1
+            if not m or m.group(1) != soll:
+                msgs.append(("FEHLER", f"{ordner.name}/{datei}: Version {m.group(1) if m else 'fehlt'}, "
+                                       f"plugin.json hat {soll}"))
+    return msgs or [("OK", f"Versionen: {n} Angaben in Servern und Datenblättern gleich mit plugin.json")]
+
+
+def werkzeuge_version() -> str:
+    return load_json(PLUGINS / WERKZEUGE_PLUGIN / ".claude-plugin" / "plugin.json", "plugin.json").get("version")
+
+
+def werkzeuge_veraltet(cfg: dict) -> list:
+    """[(Ordner, Version der Kopie oder keine)] je Ordner unter werkzeuge der Einrichtung, dessen Kopie nicht zur
+    Version von office passt. Ein Ordner, den diese Instanz nicht lesen darf, zählt mit unlesbar."""
+    if not cfg.get("werkzeuge"):
+        return []
+    soll, aus = werkzeuge_version(), []
+    for ordner in cfg["werkzeuge"]:
+        marke = Path(ordner).expanduser() / WERKZEUGE_ORT / WERKZEUGE_STAND
+        try:
+            ist = json.loads(marke.read_text(encoding="utf-8")).get("version") or "keine"
+        except FileNotFoundError:
+            ist = "keine"
+        except PermissionError:
+            ist = "unlesbar"
+        except (OSError, ValueError, AttributeError):
+            ist = "kaputt"
+        if ist != soll:
+            aus.append((ordner, ist))
+    return aus
+
+
+def werkzeuge_pruefung() -> list:
+    cfg = lade_einrichtung()
+    if not cfg.get("werkzeuge"):
+        return []
+    veraltet = werkzeuge_veraltet(cfg)
+    extra = f" --einrichtung {EINRICHTUNG_NAME}" if EINRICHTUNG_NAME else ""
+    return [("INFO", f"Kopie von office in {o}: für diese Instanz nicht lesbar, die Prüfung macht die Instanz mit "
+                     "Zugriff oder das Terminal") if ist == "unlesbar" else
+            ("WARNUNG", f"Kopie von office in {o}: Stand {ist}, Paket hat {werkzeuge_version()}. Nachziehen mit "
+                        f"paket.py --werkzeuge{extra}") for o, ist in veraltet] \
+        or [("OK", f"Kopien von office: {len(cfg['werkzeuge'])} auf Stand {werkzeuge_version()}")]
+
+
 def cmd_pruefen() -> int:
     msgs = (skill_pruefung() + gleichstand_pruefung() + sicherheit_pruefung() + doku_pruefung() + cloud_pruefung()
-            + persoenlich_pruefung())
+            + versionen_pruefung() + werkzeuge_pruefung() + persoenlich_pruefung())
     for stufe, text in msgs:
         print(f"{stufe}: {text}")
     return 1 if any(s == "FEHLER" for s, _t in msgs) else 0
@@ -654,14 +712,20 @@ def cmd_einrichten(apply: bool) -> int:
     cfg = lade_einrichtung()
     pfad, neu, aenderungen, soll = plan_settings(cfg, lade_state())
     ziel, claude_md, meldung = plan_claude_md(cfg, pfad)
+    veraltet = werkzeuge_veraltet(cfg)
     print(f"Einstellungen: {pfad}")
     for a in aenderungen:
         print(f"  {a}")
     if meldung:
         print(meldung)
-    n = len(aenderungen) + (claude_md is not None)
+    for ordner, ist in veraltet:
+        print(f"  Kopie von office in {ordner}: " + ("für diese Instanz nicht lesbar, nachziehen im Terminal"
+                                                     if ist == "unlesbar" else
+                                                     f"Stand {ist}, Paket hat {werkzeuge_version()}"))
+    veraltet = [(o, ist) for o, ist in veraltet if ist != "unlesbar"]
+    n = len(aenderungen) + (claude_md is not None) + len(veraltet)
     if not n:
-        print("Nichts zu ändern, Einstellungen und CLAUDE.md stimmen mit Paket und Kontext überein.")
+        print("Nichts zu ändern, Einstellungen, CLAUDE.md und Kopien stimmen mit Paket und Kontext überein.")
         return 0
     if not apply:
         extra = f" --einrichtung {EINRICHTUNG_NAME}" if EINRICHTUNG_NAME else ""
@@ -672,6 +736,8 @@ def cmd_einrichten(apply: bool) -> int:
         write_json(STATE, soll)
     if claude_md is not None:
         atomic_write(ziel, claude_md.encode("utf-8"))
+    for ordner, _ist in veraltet:
+        cmd_werkzeuge(ordner)
     print(f"\n{n} Änderung(en) geschrieben. Plugins und CLAUDE.md laden ab dem nächsten Sessionstart.")
     return 0
 
@@ -754,7 +820,7 @@ def cmd_werkzeuge(ordner: str) -> int:
     geaendert = [rel for rel, daten in neu.items()
                  if not (ziel / rel).is_file() or (ziel / rel).read_bytes() != daten]
     weg = [rel for rel in alt.get("dateien", []) if rel not in neu and (ziel / rel).is_file()]
-    version = load_json(PLUGINS / WERKZEUGE_PLUGIN / ".claude-plugin" / "plugin.json", "plugin.json").get("version")
+    version = werkzeuge_version()
     if not geaendert and not weg and alt.get("version") == version:
         print(f"Unverändert: {ziel} ist gleich mit {WERKZEUGE_PLUGIN} {version} ({len(neu)} Dateien).")
         return 0
@@ -784,21 +850,27 @@ def git_stand(ordner: Path) -> str:
 
 
 def main(argv=None) -> int:
-    ap =argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--apply", action="store_true", help="settings.json und CLAUDE.md schreiben")
     ap.add_argument("--pruefen", action="store_true", help="Skills, gleiche Dateien und Persönliches prüfen")
     ap.add_argument("--zips", metavar="ORDNER", help="ZIP je Plugin für den Upload bauen")
-    ap.add_argument("--werkzeuge", metavar="ORDNER", help="Kopie von office nach ORDNER/werkzeuge/office")
+    ap.add_argument("--werkzeuge", metavar="ORDNER", nargs="?", const="",
+                    help="Kopie von office nach ORDNER/werkzeuge/office, ohne ORDNER nach werkzeuge der Einrichtung")
     ap.add_argument("--instructions", action="store_true", help="Text für Instructions for Claude schreiben")
     ap.add_argument("--einrichtung", metavar="NAME",
                     help="zweite Instanz: einrichtung.<NAME>.json statt einrichtung.json (im Terminal immer angeben)")
     a = ap.parse_args(argv)
     try:
-        if a.werkzeuge:  # braucht keine Einrichtung, gilt für beide Instanzen gleich
+        if a.werkzeuge:  # mit Ordner braucht es keine Einrichtung, gilt für beide Instanzen gleich
             return cmd_werkzeuge(a.werkzeuge)
         waehle_einrichtung(einrichtung_name(a.einrichtung))
         if EINRICHTUNG_NAME:
             print(f"Einrichtung: {CONFIG.name}")
+        if a.werkzeuge is not None:
+            orte = lade_einrichtung().get("werkzeuge", [])
+            if not orte:
+                raise KitFehler(f"{CONFIG.name} nennt keine Ordner unter werkzeuge. Ordner angeben oder eintragen")
+            return max(cmd_werkzeuge(o) for o in orte)
         if a.pruefen:
             return cmd_pruefen()
         if a.zips:

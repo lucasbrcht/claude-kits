@@ -101,7 +101,7 @@ Schon vorhandene Programme überspringt `brew` von selbst. Meldet `folien_finden
 
 ## Personen (Schritt 5)
 
-Vorschläge in Auswahlfragen nach `../../kontext/references/fragen.md`, jede Person einzeln bestätigen lassen. Format in `privat-personen.md`: `- **Vorname Nachname**: Beziehung, Merken` und darunter bei Bedarf `  - Kanal iMessage`, wenn nicht WhatsApp. In `arbeit-personen.md`: `- **Vorname Nachname** (Organisation): Rolle, Du oder Sie`. Abschnitte nach Gruppen (`## Familie`, `## Freunde`, `## Kollegen`). Verworfene Vorschläge nach `_verworfen.md`, "neu, später prüfen" nach `_interview.md`.
+Vorschläge in Auswahlfragen nach `../../kontext/references/fragen.md`, jede Person einzeln bestätigen lassen. Format in `privat-personen.md`: `- **Vorname Nachname**: Beziehung, Merken` und darunter bei Bedarf `  - Kanal iMessage`, wenn nicht WhatsApp, optional auch `  - Kanal Mail` oder ein anderer Kanal wie `  - Kanal Klubraum`. In `arbeit-personen.md`: `- **Vorname Nachname** (Organisation): Rolle, Du oder Sie`. Abschnitte nach Gruppen (`## Familie`, `## Freunde`, `## Kollegen`). Verworfene Vorschläge nach `_verworfen.md`, "neu, später prüfen" nach `_interview.md`.
 
 **Wer fehlt noch.** Nach den Vorschlägen offen fragen, als normale Frage im Chat, nicht als Auswahl. Erst privat, dann bei Arbeitskonto für die Arbeit:
 

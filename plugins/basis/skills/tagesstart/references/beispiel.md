@@ -62,3 +62,5 @@ In Erinnerungen: Rad zur Inspektion **überfällig seit Mo 28.09.**, Liste Einka
 
 Kontext: 3 Fragen warten, /basis:kontext startet das Interview
 ```
+
+Leerzeile nach jedem Zwischentitel, zwischen `Frei:` und `Morgen:`, vor In Erinnerungen und um jede Trennlinie.

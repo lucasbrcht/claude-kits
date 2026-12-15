@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Sprache aller Textstellen einer .pptx (oder .docx) prüfen und auf eine Sprache setzen, für das Werkzeug sprache des
-Plugins office (bis 7.3 ein Skript im Skill dateien von basis). Pflichtschritt vor jeder Übergabe einer Arbeitskopie,
+Plugins office. Pflichtschritt vor jeder Übergabe einer Arbeitskopie,
 damit die Rechtschreibprüfung in PowerPoint und Word nicht halb Englisch prüft.
 
 Aufruf (für den Server):

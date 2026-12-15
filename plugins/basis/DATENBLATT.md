@@ -1,5 +1,5 @@
 # Datenblatt Plugin basis
-Stand: 2026-12-04 · Version 8.2.0
+Stand: 2026-12-15 · Version 8.3.0
 
 Was das Plugin tut, welche Daten es berührt, wo sie liegen und wo die Grenzen sind. Einzelheiten zu Gefahren und Gegenmaßnahmen stehen in `SICHERHEIT.md` des Pakets.
 

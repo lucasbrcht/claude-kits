@@ -2,6 +2,19 @@
 
 Je Version, was sich für Nutzer ändert. Behobene Rückmeldungen mit der Nummer des Issues.
 
+## v8.10.0 (15.12.2026)
+
+`basis` 8.3.0, `apple` 8.4.0, `office` 8.7.0, `chat` 7.1.0, `pflege` 7.4.0. Befund aus dem Alltag: In einem Thread in der Cloud hat Claude eine WhatsApp-Nachricht nur als Text zum Kopieren geliefert, statt um die Verbindung zum Mac zu bitten.
+
+- **Vorprüfung Mac (alle Skills mit Werkzeugen am Mac):** whatsapp, imessage, mail, kalender, notizen, erinnerungen, dateien, folien, excel, word und tagesstart prüfen zuerst, ob ihre Werkzeuge da sind. Fehlen sie und gibt es `connect_device`, bittet Claude einmal um die Verbindung und macht danach weiter. Erst ohne beides nimmt es den Ersatzweg und sagt in einem Satz, dass der Mac nicht erreichbar war.
+- **Chat prüfen vor dem Entwurf (chat):** Vor einem Entwurf in WhatsApp oder iMessage sucht Claude den Chat mit `chat_liste`. Gibt es keinen, fragt es nach dem Kanal, statt Text zum Kopieren zu liefern.
+- **Andere Kanäle (basis, chat):** In der Personendatei darf bei einer Person ein anderer Kanal stehen, etwa `Kanal Klubraum` oder `Kanal Mail`. WhatsApp liefert dann den Text zum Kopieren mit dem Kanal, Mail geht über den Skill `mail`.
+- **Vorlage Profil (basis):** Die Regel Vorprüfung Mac steht in der Vorlage für die Instructions.
+- **Kopie für Cloud-Sessions (pflege):** Neues Feld `werkzeuge` in der Einrichtung. `--werkzeuge` ohne Ordner zieht alle Kopien von dort nach, `--apply` macht das mit, Trockenlauf und `--pruefen` melden eine veraltete Kopie.
+- **Versionen (pflege):** `--pruefen` meldet einen FEHLER, wenn `VERSION` im Server oder die Zeile `Stand` im Datenblatt nicht zur `plugin.json` passt.
+- **Aufgeräumt:** ungenutzte Importe und eine tote Funktion entfernt, Zeitlimit beim Signieren des Kurzbefehls, alte Versionshinweise aus README und Kopfzeilen der Skripte, Tagesstart unter 8 KB.
+- **Update:** Claude einmal mit Cmd+Q beenden und neu öffnen. Die Instructions for Claude aus dem Profil neu übernehmen. Die Kopie von office im Terminal nachziehen: `paket.py --werkzeuge --einrichtung arbeit`.
+
 ## v8.9.0 (14.12.2026)
 
 `office` 8.6.0, `pflege` 7.3.0. Befund aus dem Alltag: In claude.ai mit Verbindung zum Mac fehlten die Werkzeuge von office, Claude blieb bei einer Excel-Mappe stehen und fragte nach. `excel_skript` hätte sie auch nicht speichern können, weil openpyxl ihre Dropdowns verliert.

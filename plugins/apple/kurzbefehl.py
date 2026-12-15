@@ -129,7 +129,10 @@ def main(argv=None):
     if a.ohne_signatur:
         print("Signieren im Terminal:\n" + " ".join(shlex.quote(x) for x in befehl))
         return
-    lauf = subprocess.run(befehl, capture_output=True, text=True)
+    try:
+        lauf = subprocess.run(befehl, capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        lauf = subprocess.CompletedProcess(befehl, 1, "", "keine Antwort nach 120 Sekunden")
     if lauf.returncode != 0 or not fertig.is_file():
         print(f"Signieren ging nicht ({(lauf.stderr or lauf.stdout).strip() or lauf.returncode}). Im Terminal:\n"
               + " ".join(shlex.quote(x) for x in befehl))

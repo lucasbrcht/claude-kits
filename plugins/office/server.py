@@ -15,7 +15,7 @@ melden die Werkzeuge des Motors das mit einem kurzen Hinweis, die Grundstufe lä
 pdftoppm) läuft mit dem Python des Servers und startet die Programme selbst unter sandbox-exec.
 
 Eine config.json im Datenordner mit den Abschnitten ablage, motor und suche (Vorlage config.example.json). Gelesen und
-geschrieben wird sie über office_einstellungen und office_einstellungen_schreiben (seit 8.3, Dialog am Mac), das
+geschrieben wird sie über office_einstellungen und office_einstellungen_schreiben (Dialog am Mac), das
 Plugin braucht dafür kein anderes. Fehlt sie beim Start, legt der Server sie mit der Ablage in ~/Claude an (erststart).
 Umzug aus 7.3: Fehlt ablage, übernimmt der Server beim Start den Abschnitt aus der config.json von apple, dazu
 ablage.json und ablage-sicherung/ aus dessen Datenordner (umzug). Danach liest er nur noch eigene Dateien.
@@ -37,7 +37,7 @@ import sperren
 from mcp_basis import Fehler, Werkzeug, opt, schalter, text
 
 NAME = "office"
-VERSION = "8.6.0"
+VERSION = "8.7.0"
 STANDARD_ABLAGE = "~/Claude"  # wie STANDARD_ORDNER in ablage.py
 WURZEL = Path(__file__).resolve().parent
 lauf = mb.Lauf(WURZEL, NAME)

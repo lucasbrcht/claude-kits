@@ -6,6 +6,16 @@ argument-hint: [Mappe oder Auftrag]
 
 # excel
 
+## Vorprüfung
+
+Vor dem ersten Schritt, einmal je Session:
+
+1. Werkzeuge von `office` geladen oder per `ToolSearch` mit `excel_zellen` auffindbar, oder `device_bash` da: weiter.
+2. Sonst, wenn `connect_device` geladen oder auffindbar ist (Session in der Cloud ohne verbundenen Mac): einmal aufrufen mit Zweck `run`, den Zug beenden und nach der Verbindung hier weitermachen.
+3. Sonst die Reihenfolge unter Fehlen die Werkzeuge. Bleibt nur Schritt 4, in einem Satz sagen, dass der Mac nicht erreichbar war.
+
+## Werkzeuge
+
 Bestehende Mappen ändern, ohne das Original anzufassen. Die Werkzeuge kommen vom MCP-Server `office` und laufen am Mac, in Cowork wie im Code-Tab. Holen, Ablage je Thema und Übertragen ins Original regelt der Skill `dateien`, hier geht es um den Inhalt. Für Formeln und Formate gelten die Regeln des xlsx-Skills von Anthropic, neue Mappen von Grund auf baut er selbst, abgelegt wird nach `dateien`.
 
 **Fehlen die Werkzeuge** (Organisation sperrt lokale Server, Cloud-Session mit Verbindung zum Mac): ohne Rückfrage den nächsten Weg nehmen. Erst `${CLAUDE_PLUGIN_ROOT}/skills/dateien/references/ohne-server.md` lesen, dort stehen Erkennung und Aufruf. Reihenfolge: 1. MCP-Werkzeuge von `office`. 2. `ohne_server.py` per Bash, wenn die Ordner dort eingebunden sind. 3. `ohne_server.py` per `device_bash` aus `werkzeuge/office` in einem eingebundenen Ordner. 4. Erst wenn nichts davon geht: sagen, was fehlt, und die fertigen Werte zum Eintragen liefern (Blatt, Zelle, Wert). Die Mappe nie in die Cloud-Umgebung hochladen und nie mit eigenen Skripten ändern.

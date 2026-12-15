@@ -5,6 +5,16 @@ description: Mails in Apple Mail sichten, suchen und lesen, Entwürfe und Antwor
 
 # mail
 
+## Vorprüfung
+
+Vor dem ersten Schritt, einmal je Session:
+
+1. Werkzeuge von `apple` geladen oder per `ToolSearch` mit `mail_suchen` auffindbar: weiter.
+2. Sonst, wenn `connect_device` geladen oder auffindbar ist (Session in der Cloud ohne verbundenen Mac): einmal aufrufen mit Zweck `run`, den Zug beenden und nach der Verbindung hier weitermachen.
+3. Sonst der Weg unter Ohne die Werkzeuge. Dazu in einem Satz sagen, dass der Mac nicht erreichbar war.
+
+## Werkzeuge
+
 Apple Mail über die Werkzeuge des MCP-Servers `apple`, für jedes Konto, das in der `config.json` unter `profiles` steht. Sie laufen am Mac, in Cowork wie im Code-Tab. Üblich sind ein privates Profil (`privat`, der Standard) und ein Arbeitsprofil. Die Weiche stellt der Kontext, der Nutzer nennt kein Konto: Arbeitgeber, Projekt, Kollegen und Kunden gehen über das Arbeitsprofil, Familie, Freunde, Verein und Bestellungen über das private.
 
 | Werkzeug | Zweck | Stufe |

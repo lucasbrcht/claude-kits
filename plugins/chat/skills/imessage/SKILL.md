@@ -5,6 +5,16 @@ description: iMessage und SMS der Nachrichten-App lesen, suchen, Neues sichten, 
 
 # imessage
 
+## Vorprüfung
+
+Vor dem ersten Schritt, einmal je Session:
+
+1. Werkzeuge von `chat` geladen oder per `ToolSearch` mit `chat_liste` auffindbar: weiter.
+2. Sonst, wenn `connect_device` geladen oder auffindbar ist (Session in der Cloud ohne verbundenen Mac): einmal aufrufen mit Zweck `run`, den Zug beenden und nach der Verbindung hier weitermachen.
+3. Sonst Ersatzweg: Lesen und Senden gehen nicht, ein Text für die Person kommt zum Kopieren in den Chat. Dazu in einem Satz sagen, dass der Mac nicht erreichbar war.
+
+## Werkzeuge
+
 Lokale Daten der Nachrichten-App über die Werkzeuge des MCP-Servers `chat` mit `dienst` imessage. Sie laufen am Mac, in Cowork wie im Code-Tab, und lesen aus einer kurzlebigen Kopie der Datenbank. Namen kommen aus dem Adressbuch, Nummern und Mailadressen erscheinen nie. Lesen, Suchen und Stil laufen über `chat_neues`, `chat_liste`, `chat_lesen`, `chat_suchen` und `chat_stilprofil` (Tabelle im Skill `whatsapp`), hier nur die eigenen Werkzeuge:
 
 | Werkzeug | Zweck | Stufe |
@@ -38,7 +48,7 @@ Je Nachricht `Datum Uhrzeit | Absender: Text`. Gekürzte Verläufe nennen unter 
 
 **Schreib X, antworte X:**
 1. Kanal: In der Personendatei steht bei der Person `Kanal iMessage`, oder der Nutzer sagt iMessage oder SMS. Sonst gilt der Skill `whatsapp`.
-2. Chat auflösen und die letzten Nachrichten lesen (`chat_lesen` mit `limit` 15). Die id aus dem Kopf dieser Ausgabe gilt für alles Weitere.
+2. Mit `chat_liste` und `suche` prüfen, ob es den Chat gibt. Kein Chat der Person: nach dem Kanal fragen, keinen Text zum Kopieren als Ersatz. Sonst die letzten Nachrichten lesen (`chat_lesen` mit `limit` 15). Die id aus dem Kopf dieser Ausgabe gilt für alles Weitere.
 3. `chat_stilprofil` lesen, Text im Stil schreiben, Ton wie im bisherigen Chat.
 4. Text im Chat zeigen und direkt `imessage_entwurf` mit dieser `id` aufrufen. Das Werkzeug übergibt den Text per Link an Nachrichten (im Hintergrund, eine geschlossene App startet es vorher), ob er im Chat steht, sieht es nicht. In einem Satz sagen, was es meldet: Der Entwurf liegt in Nachrichten bereit, Nachrichten nach vorne holen und mit Enter abschicken, oder "senden", dann schicke ich ihn ab. Fehlt der Entwurf laut Nutzer, einmal erneut aufrufen, sonst Text zum Kopieren oder auf "senden" warten. Gruppen öffnet der Entwurf nicht: Text zeigen und auf "senden" warten.
 5. Soll Claude senden (der Nutzer sagt es gleich mit oder ist unterwegs): keinen Entwurf öffnen, sonst bleibt der Text im Eingabefeld stehen und geht womöglich doppelt raus. Gibt der Nutzer den wörtlichen Text vor (`Schick X: Text`), Text zeigen und gleich `imessage_senden`, der Dialog ist die Freigabe. Schreibt Claude den Text, ihn zeigen und auf "senden" für genau diesen Text warten. Dann `imessage_senden` mit `chat` (Name) und `id` und genau diesem Text. Dieselbe Nachricht innerhalb von zehn Minuten noch einmal nur mit `nochmal`, wenn der Nutzer es ausdrücklich will. **Vor jedem Senden an eine Gruppe oder bei offenem Entwurf den Abschnitt Senden in `references/ausgabe-und-sonderfaelle.md` lesen.**

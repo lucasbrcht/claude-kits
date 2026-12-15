@@ -20,7 +20,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/paket.py" --instructions       # Text für Instru
 python3 "${CLAUDE_PLUGIN_ROOT}/paket.py" --werkzeuge "<Ordner>"  # Kopie von office nach <Ordner>/werkzeuge/office
 ```
 
-`--werkzeuge` hält die Kopie von `office` für Cloud-Sessions mit Verbindung zum Mac aktuell (README von office, Abschnitt Ohne MCP-Werkzeuge). Es nimmt den Arbeitsstand, schreibt nur Unterschiede und lehnt synchronisierte Ordner ab. Ist der Ordner für diese Instanz gesperrt, den Befehl ausgeschrieben nennen: Der Nutzer führt ihn im Terminal aus.
+`--werkzeuge` hält die Kopie von `office` für Cloud-Sessions mit Verbindung zum Mac aktuell (README von office, Abschnitt Ohne MCP-Werkzeuge). Es nimmt den Arbeitsstand, schreibt nur Unterschiede und lehnt synchronisierte Ordner ab. Ohne Ordner nimmt es die Ordner unter `werkzeuge` der Einrichtung, `--apply` zieht diese Kopien mit nach. Ist der Ordner für diese Instanz gesperrt, den Befehl ausgeschrieben nennen: Der Nutzer führt ihn im Terminal aus, für die zweite Instanz mit `--einrichtung <name>`.
 
 `--pruefen` vergleicht `kit_basis.py` und `mcp_basis.py` samt Tests in `apple`, `chat` und `office` und in den Plugins der eigenen Marketplaces aus `eigene_plugins` der Einrichtung. Kann diese Instanz einen eigenen Marketplace nicht lesen, steht dort eine INFO: Den Vergleich macht dann die Instanz, die ihn lesen darf.
 
@@ -28,6 +28,8 @@ Dazu prüft `--pruefen`:
 - **`SICHERHEIT.md`** im Hauptordner: FEHLER, wenn die Datei fehlt oder ein Werkzeug der Stufe nachfrage aus `apple`, `chat` oder `office` dort nicht in Backticks steht. Neues Werkzeug mit Dialog: eine Zeile mit Gefahr, Gegenmaßnahme und Stelle ergänzen, `Stand` auf heute.
 - **Doku-Tests** `tests/test_doku.py` von `apple`, `chat` und `office` als eigener Lauf: Jedes Werkzeug aus `WERKZEUGE` in `server.py` steht in genau einer Tabelle `| Werkzeug | Zweck | Stufe |` eines Skills im Paket, mit der Stufe aus dem Server (nachfrage heißt dort `fragt`). Fehlt der Test oder schlägt er fehl, ein FEHLER mit dem Grund. Neues Werkzeug: Zeile in der Tabelle des passenden Skills.
 - **Vorlagen** `config.example.json` der Plugins: FEHLER, wenn ein Wert (nicht die Felder mit `_` am Anfang) iCloud Drive (`Mobile Documents`) oder `CloudStorage` nennt. Standards sind lokal.
+- **Versionen:** FEHLER, wenn `VERSION` im Server oder die Zeile `Stand` im `DATENBLATT.md` nicht zur `plugin.json` passt. Beim Release alle drei Stellen anheben.
+- **Kopien von office** unter `werkzeuge` der Einrichtung: WARNUNG, wenn eine nicht zur Version von `office` passt.
 
 ## Einstellungen oder CLAUDE.md neu schreiben
 
@@ -42,7 +44,7 @@ Meldet der Trockenlauf eine eigene `CLAUDE.md` des Nutzers, nichts überschreibe
 
 1. Tests je geänderten Plugin, dann `--pruefen`: FEHLER zuerst nennen, WARNUNG danach, je mit Datei. Funde zu persönlichen Daten zeigen nie den Fund selbst, nur Datei und Zeile: die Stelle lesen und neutral umschreiben.
    Ändert sich die Version von ha-mcp (`PAKET_STANDARD` in `service/ha_start.py` oder `paket` in der `config.json` von service), vorher der Rauchtest außerhalb der Sandbox: `/Library/Developer/CommandLineTools/usr/bin/python3 "${CLAUDE_PLUGIN_ROOT}/../service/ha_start.py" --rauchtest ha-mcp@<version>`. Nur bei "Rauchtest bestanden" weiter, sonst die Fehlerzeile nennen und die alte Version lassen.
-2. Version in `.claude-plugin/plugin.json` jedes geänderten Plugins erhöhen, `CHANGELOG.md` ergänzen, committen.
+2. Version jedes geänderten Plugins erhöhen (`.claude-plugin/plugin.json`, `VERSION` im Server, Zeile `Stand` im `DATENBLATT.md`), `CHANGELOG.md` ergänzen, committen.
 3. Ausgerollt wird über GitHub: Tag `v<Paketversion>` auf den Commit, dann Push von `main` und Tag nach `origin`. Push nur nach Ja des Nutzers. Ein Marketplace mit Sync automatically holt die neue Version nach dem Push selbst.
-4. Hat sich `office` geändert und gibt es eine Kopie für Cloud-Sessions: `--werkzeuge` mit ihrem Ordner, sonst arbeitet die Gerätebrücke mit dem alten Stand.
+4. Hat sich `office` geändert und gibt es eine Kopie für Cloud-Sessions: `--werkzeuge` (Ordner aus der Einrichtung) oder `--apply` der Instanz, sonst arbeitet die Gerätebrücke mit dem alten Stand. Für die zweite Instanz im Terminal mit `--einrichtung <name>`.
 5. ZIPs mit `--zips` nur auf Wunsch, für hochgeladene Plugins (in der Seitenleiste oben unter Plugins oder Anpassen gegen das neue ZIP tauschen, nicht über Einstellungen > Plugins). Ein ZIP gleicher Version bleibt liegen, meldet das Skript nicht committete Änderungen, erst committen.

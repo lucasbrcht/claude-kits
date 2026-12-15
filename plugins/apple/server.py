@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Lokaler MCP-Server apple: Mail, Kalender, Notizen, Erinnerungen, Kontakte und PDF aus HTML über die Skripte des
-Plugins. Arbeitskopien von Dokumenten liegen seit 8.0 im Plugin office.
+Plugins. Arbeitskopien von Dokumenten liegen im Plugin office.
 
 Start über .mcp.json mit python3 ab 3.9, Arbeitsordner egal. Die Werkzeuge rufen mail.py, style_sample.py,
 calendar_today.sh, add_event.py, move_event.py, reminders.py, notiz.py, kontakte.py und pdf.py ohne Shell auf
@@ -31,7 +31,7 @@ import mcp_basis as mb
 from mcp_basis import Fehler, Werkzeug, langtext, opt, schalter, text, textliste, zahl
 
 NAME = "apple"
-VERSION = "8.3.2"
+VERSION = "8.4.0"
 WURZEL = Path(__file__).resolve().parent
 lauf = mb.Lauf(WURZEL, NAME)
 PLUGINS_DATEN = ("apple", "chat", "service")  # Datenordner, die einstellungen lesen und schreiben darf

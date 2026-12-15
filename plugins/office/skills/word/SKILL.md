@@ -6,6 +6,16 @@ argument-hint: [Dokument oder Auftrag]
 
 # word
 
+## Vorprüfung
+
+Vor dem ersten Schritt, einmal je Session:
+
+1. Werkzeuge von `office` geladen oder per `ToolSearch` mit `word_lesen` auffindbar, oder `device_bash` da: weiter.
+2. Sonst, wenn `connect_device` geladen oder auffindbar ist (Session in der Cloud ohne verbundenen Mac): einmal aufrufen mit Zweck `run`, den Zug beenden und nach der Verbindung hier weitermachen.
+3. Sonst die Wege unter Fehlen die Werkzeuge. Geht keiner, in einem Satz sagen, dass der Mac nicht erreichbar war.
+
+## Werkzeuge
+
 Bestehende Dokumente ändern, ohne das Original anzufassen. Die Werkzeuge kommen vom MCP-Server `office` und laufen am Mac. Holen, Anlegen, Ablage je Thema und Übertragen ins Original regelt der Skill `dateien`, hier geht es um den Inhalt. Neue Dokumente baut der docx-Skill von Anthropic, danach mit `arbeitskopie` und `aktion` anlegen aufnehmen: Ab dann läuft jede Runde hier.
 
 **Fehlen die Werkzeuge** (Organisation sperrt lokale Server, Cloud-Session mit Verbindung zum Mac): ohne Rückfrage den nächsten Weg nehmen. Erst `${CLAUDE_PLUGIN_ROOT}/skills/dateien/references/ohne-server.md` lesen, dort stehen Reihenfolge, Erkennung und Aufruf. Erst wenn kein Weg geht: sagen, was fehlt, und die fertigen Texte zum Eintragen liefern (Absatz, alter und neuer Wortlaut). Das Dokument nie in die Cloud-Umgebung hochladen und nie mit eigenen Skripten ändern.

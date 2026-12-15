@@ -1,7 +1,6 @@
 """Gemeinsame Apple-Hilfen mit EventKit für Kalender (add_event.py, move_event.py) und Erinnerungen (reminders.py).
 
-Bis 6.3 lag die Datei als Kopie in den Plugins mail und apple, seit 7.0 nur noch hier. Was ein Bereich allein braucht
-(Kalendernamen, Listen), steht in kalender_basis.py und reminders.py.
+Was ein Bereich allein braucht (Kalendernamen, Listen), steht in kalender_basis.py und reminders.py.
 
 Inhalt: config.json des Plugins laden (über kit_basis.py), Selbststart in die .venv des Datenordners, Zugriff mit
 Systemdialog, Datum zwischen Python und Foundation, Konto und Exchange-Erkennung, deutsche Anzeige, Uhrzeiten an der

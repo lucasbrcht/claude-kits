@@ -24,7 +24,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 import kit_basis  # Datenordner, config.json, Fehlerprotokoll, gleich in apple und chat

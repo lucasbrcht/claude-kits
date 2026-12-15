@@ -5,6 +5,16 @@ description: Termine in Apple Kalender zeigen, anlegen und verschieben, freie Ze
 
 # kalender
 
+## Vorprüfung
+
+Vor dem ersten Schritt, einmal je Session:
+
+1. Werkzeuge von `apple` geladen oder per `ToolSearch` mit `termine_lesen` auffindbar: weiter.
+2. Sonst, wenn `connect_device` geladen oder auffindbar ist (Session in der Cloud ohne verbundenen Mac): einmal aufrufen mit Zweck `run`, den Zug beenden und nach der Verbindung hier weitermachen.
+3. Sonst der Weg unter Ohne die Werkzeuge (Kalender-Connector). Dazu in einem Satz sagen, dass der Mac nicht erreichbar war.
+
+## Werkzeuge
+
 Apple Kalender über die Werkzeuge des MCP-Servers `apple`. Sie laufen am Mac, in Cowork wie im Code-Tab. Apple Kalender zeigt alle Konten des Macs, auch einen Arbeitskalender aus Exchange (`arbeitskalender` in der `config.json`).
 
 | Werkzeug | Zweck | Stufe |

@@ -15,9 +15,9 @@ BESCHREIBUNG_MAX = 1024  # Grenze für description im Kopf eines Skills
 SKILL_MAX = 8192  # Bytes je SKILL.md, Einzelheiten gehören in references/
 KOPF_RE = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 TAGESSTART = PLUGIN / "skills" / "tagesstart"
-# Werkzeuge der Connectoren, die der Tagesstart nennen darf (Microsoft 365, Gmail)
+# Werkzeuge der Connectoren, die der Tagesstart nennen darf (Microsoft 365, Gmail), dazu connect_device (Vorprüfung Mac)
 CONNECTOR = {"outlook_email_search", "outlook_calendar_search", "chat_message_search", "read_resource", "search_threads",
-             "teams_list_chats", "teams_create_chat", "teams_send_chat_message"}
+             "teams_list_chats", "teams_create_chat", "teams_send_chat_message", "connect_device"}
 WERKZEUG_RE = re.compile(r"`([a-z]+(?:_[a-z0-9]+)+)`")
 BASH_RE = re.compile(r"```(?:bash|sh|zsh|shell)|\b(?:python3?|osascript|sqlite3|curl|git) |\$\(|\bcd ", re.I)
 

@@ -5,6 +5,16 @@ description: Ablage für alles zu einer Aufgabe, je Thema in einem Ordner der Ab
 
 # dateien
 
+## Vorprüfung
+
+Vor dem ersten Schritt, einmal je Session:
+
+1. Werkzeuge von `office` geladen oder per `ToolSearch` mit `arbeitskopie` auffindbar, oder `device_bash` da: weiter.
+2. Sonst, wenn `connect_device` geladen oder auffindbar ist (Session in der Cloud ohne verbundenen Mac): einmal aufrufen mit Zweck `run`, den Zug beenden und nach der Verbindung hier weitermachen.
+3. Sonst die Reihenfolge unter Plugin da, Werkzeuge fehlen. Bleibt nur Schritt 4, in einem Satz sagen, dass der Mac nicht erreichbar war.
+
+## Werkzeuge
+
 Dokumente (PowerPoint, Word, Excel, PDF und andere) bearbeitest du nie am Original, sondern in einer Arbeitskopie in der Ablage. Die Werkzeuge kommen vom MCP-Server `office` und laufen am Mac. Ohne Plugin `office` gibt es sie nicht: dann nichts holen und nichts übertragen, das macht der Nutzer selbst. Den Inhalt bestehender Decks, Mappen und Word-Dokumente ändern die Skills `folien`, `excel` und `word` (mit dem Motor von `office`), neue Dateien bauen die Skills `pptx`, `xlsx` und `docx` von Anthropic.
 
 **Plugin da, Werkzeuge fehlen** (Organisation sperrt lokale Server, Cloud-Session mit Verbindung zum Mac): Das gilt für jede Dateiart, auch Word, PDF und Text. Ohne Rückfrage den nächsten Weg nehmen, erst `${CLAUDE_SKILL_DIR}/references/ohne-server.md` lesen, dort stehen Erkennung, Aufruf und was je Dateiart geht:

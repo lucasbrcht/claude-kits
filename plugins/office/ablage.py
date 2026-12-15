@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Arbeitskopien von Dokumenten im Ablage-Ordner, für die Werkzeuge arbeitskopie und arbeitskopie_uebertragen des
-Plugins office (bis 7.3 im Plugin apple). sprache.py findet seine Datei über ablage_datei.
+Plugins office. sprache.py findet seine Datei über ablage_datei.
 
 Aufruf (für den Server):
   ablage.py liste [--bereich=B]
