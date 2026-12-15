@@ -2,6 +2,14 @@
 
 Je Version, was sich für Nutzer ändert. Behobene Rückmeldungen mit der Nummer des Issues.
 
+## v8.11.0 (15.12.2026)
+
+`office` 8.8.0. Befund aus dem Alltag: Ein Link mit `computer://` öffnet in claude.ai nur die Vorschau rechts, ohne lokale Datei bleibt sie leer. Ein Pfad als reiner Text zu einer Datei am Mac dagegen öffnet mit einem Klick den Finder.
+
+- **Pfad im Chat statt Links (office):** Die Werkzeuge nennen zu jeder Datei die Zeile `Pfad im Chat` statt `Link Datei` und `Link Ordner`. Unter iCloud Drive gilt der Pfad ab dessen Wurzel (`Downloads/...`), sonst der Pfad am Mac. Claude zeigt ihn fett, ohne Markdown-Link und ohne `computer://`. Die App macht daraus selbst den Klick in den Finder.
+- **Cloud-Session mit Gerätebrücke (office):** Eine Datei, die Claude selbst schreibt, kommt erst per `device_commit_files` in den Themenordner am Mac, dann nennt Claude den Pfad. Die Datei-Karte gibt es nur zusätzlich, fürs iPhone.
+- **Update:** Claude einmal mit Cmd+Q beenden und neu öffnen. Die Kopie von office nachziehen, mit `--apply` je Instanz.
+
 ## v8.10.1 (15.12.2026)
 
 `pflege` 7.4.1.

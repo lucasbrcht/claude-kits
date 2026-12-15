@@ -55,7 +55,7 @@ python3 "<Skript>" einrichten --ablage "<Ordner der Ablage in der VM>" --mac "<O
 ```
 
 - **Ablage:** Den Ort nennen die Regeln des Nutzers zur Ablage. In der VM steht er unter dem eingebundenen Ordner, etwa `$HOME/mnt/Downloads/Claude Work` für `Downloads/Claude Work`. Nur wenn ihn weder Regeln noch `diagnose` nennen, fragen.
-- **`--mac`** je eingebundenem Ordner mit seinem Pfad am Mac, für die Links. Ihn aus der Liste der gewählten Ordner im Kontext der Session ableiten: Der letzte Teil des Pfads ist der Name unter `$HOME/mnt/`, etwa `--mac "/Users/<Name>/Library/CloudStorage/OneDrive-<Firma>"` für `$HOME/mnt/OneDrive-<Firma>`. Steht ein Ordner dort nicht, weglassen, nie raten: Es fehlt nur der Link.
+- **`--mac`** je eingebundenem Ordner mit seinem Pfad am Mac, für den Pfad im Chat. Für eingebundenes iCloud Drive (`com~apple~CloudDocs`) nicht nötig. Ihn aus der Liste der gewählten Ordner im Kontext der Session ableiten: Der letzte Teil des Pfads ist der Name unter `$HOME/mnt/`, etwa `--mac "/Users/<Name>/Library/CloudStorage/OneDrive-<Firma>"` für `$HOME/mnt/OneDrive-<Firma>`. Steht ein Ordner dort nicht, weglassen, nie raten: Es fehlt nur der Pfad im Chat.
 - **`--suche "<Ordner in der VM>"`** je Ordner, in dem `folien_finden` Decks suchen soll.
 - Das legt `<Ablage>/.office-daten/` mit `config.json` und der Herkunft der Arbeitskopien an, die über Sessions erhalten bleibt. Diesen Ordner nie löschen oder bearbeiten. Vorhandene Einträge bleiben.
 
@@ -90,8 +90,8 @@ Nie `--freigabe` ohne dieses Ja im selben Gespräch, nie für eine andere Datei 
 ## Unterschiede zum Mac
 
 - Pfade sind die der VM: `$HOME/mnt/<Ordner>/...`, ausgeschrieben `/sessions/.../mnt/<Ordner>/...`. Im JSON immer ausgeschrieben, wie `diagnose` sie nennt: `$HOME` ersetzt die Shell in einfachen Anführungszeichen nicht. Sie gelten hier auch für `folien_lesen`, `folien_pruefen` und `word_lesen`.
-- `arbeitskopie` mit `zeigen` öffnet nichts, es nennt Pfad und Links (`Link Datei`, `Link Ordner`). Die Links im Chat ausgeben, über sie öffnet der Nutzer die Datei am Mac.
-- Alle Links tragen den Pfad am Mac, nie den der VM. Steht `Link: fehlt`, `--mac` oben nachholen.
+- `arbeitskopie` mit `zeigen` öffnet nichts, es nennt die Zeile `Pfad im Chat`. Den Text dahinter fett im Chat ausgeben, ohne Markdown-Link: Die App macht daraus den Klick in den Finder.
+- Der Pfad im Chat ist nie der Pfad der VM. Steht `Pfad im Chat: fehlt`, `--mac` oben nachholen.
 - `office_vorschau` nennt die Bilder in Zeilen `Bild: <Pfad>`. In Stufe 2 mit Read ansehen. In Stufe 3 liegen sie am Mac und Read sieht sie nicht: über Text prüfen und die Sichtprüfung dem Nutzer überlassen, nicht in die Cloud-Umgebung holen.
 - Der Motor läuft mit dem Python der VM und ohne die Sandbox von macOS: Die VM ist die Abschirmung. Code für `excel_skript` und `skript` in `folien_aendern` und `word_aendern` deshalb nur für den Auftrag, ohne Netz, ohne Dateien außerhalb der Arbeitskopie.
 - Die XSD-Prüfung in `folien_pruefen` entfällt, die übrigen Prüfungen laufen.

@@ -37,7 +37,7 @@ import sperren
 from mcp_basis import Fehler, Werkzeug, opt, schalter, text
 
 NAME = "office"
-VERSION = "8.7.0"
+VERSION = "8.8.0"
 STANDARD_ABLAGE = "~/Claude"  # wie STANDARD_ORDNER in ablage.py
 WURZEL = Path(__file__).resolve().parent
 lauf = mb.Lauf(WURZEL, NAME)

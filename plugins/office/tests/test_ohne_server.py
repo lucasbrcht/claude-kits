@@ -115,7 +115,7 @@ class Freigabe(unittest.TestCase):
 
 
 class Einrichten(unittest.TestCase):
-    def test_mac_ordner_fuer_links(self):
+    def test_mac_ordner_fuer_pfad_im_chat(self):
         with tempfile.TemporaryDirectory() as tmp:
             ablage = Path(tmp).resolve() / "Claude Work"
             ablage.mkdir()

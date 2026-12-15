@@ -56,7 +56,7 @@ python3 "<Paketordner>/plugins/pflege/paket.py" --werkzeuge "<Ordner>"
 - Quelle ist immer `plugins/office` im Repo. In der Kopie nichts ändern, der nächste Lauf überschreibt es.
 - Nach jedem Update von office einmal ausführen. `diagnose` nennt die Version der Kopie.
 - Einfacher mit einem festen Ort: Steht der Ordner in `werkzeuge` der Einrichtung (`einrichtung.json` oder `einrichtung.<name>.json`), reicht `--werkzeuge` ohne Ordner. `--apply` zieht die Kopie dann mit nach, der Trockenlauf und `--pruefen` melden eine veraltete.
-- Einmal je Ablage richtet Claude `<Ablage>/.office-daten` ein (Herkunft der Arbeitskopien, Pfade am Mac für die Links).
+- Einmal je Ablage richtet Claude `<Ablage>/.office-daten` ein (Herkunft der Arbeitskopien, Pfade am Mac für den Pfad im Chat).
 
 ## Skills
 
@@ -72,7 +72,7 @@ python3 "<Paketordner>/plugins/pflege/paket.py" --werkzeuge "<Ordner>"
 | Datei | Aufgabe |
 |---|---|
 | `server.py` | Werkzeuge, Stufen, Umzug aus 7.3, Start des Motors unter `sandbox-exec` |
-| `ablage.py` | Arbeitskopien: `holen`, `liste`, `zeigen`, `uebertragen` mit Stand-Schutz (Prüfsumme), Sperrdatei von Office und Sicherung. Nennt zu jeder Datei `Link Datei` und `Link Ordner` (computer://, Pfad am Mac) |
+| `ablage.py` | Arbeitskopien: `holen`, `liste`, `zeigen`, `uebertragen` mit Stand-Schutz (Prüfsumme), Sperrdatei von Office und Sicherung. Nennt zu jeder Datei `Pfad im Chat` (unter iCloud Drive ab dessen Wurzel, sonst Pfad am Mac), den die App zum Klick in den Finder macht |
 | `sprache.py` | Sprache von .pptx und .docx prüfen und setzen, nur in der Ablage |
 | `office.py` | Vorschau (PDF, PNG) und Nachrechnen mit LibreOffice und pdftoppm, mit dem Python des Servers |
 | `ohne_server.py` | dieselben Werkzeuge ohne MCP, in der VM von Cowork oder über die Gerätebrücke, mit `diagnose` und `einrichten` |

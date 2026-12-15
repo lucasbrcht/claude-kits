@@ -13,7 +13,6 @@ import shutil
 import sys
 import tempfile
 import unittest
-import urllib.parse
 import zipfile
 from pathlib import Path
 
@@ -136,8 +135,8 @@ class OfficeTest(unittest.TestCase):
         code, out, err = self.pdf("Deck.pptx", thema="pitch q4")  # Thema ohne Rücksicht auf Groß und Klein
         self.assertEqual(code, 0, err)
         self.assertEqual(out.splitlines()[0], f"PDF: {self.vorschau / 'Deck.pdf'}")
-        self.assertIn(f"Link Datei: computer://{urllib.parse.quote(str(self.vorschau / 'Deck.pdf'))}", out)
-        self.assertIn(f"Link Ordner: computer://{urllib.parse.quote(str(self.vorschau))}/", out)
+        self.assertIn(f"Pfad im Chat: {self.vorschau / 'Deck.pdf'}", out.splitlines())
+        self.assertNotIn("computer://", out)
         self.assertEqual((self.vorschau / "Deck.pdf").read_text(), "%PDF aus Deck\n")
         self.assertEqual(self.ablage_dateien(), ["Pitch Q4", "Pitch Q4/Deck.pptx"], "nie in die Ablage")
         aufruf = self.aufrufe()

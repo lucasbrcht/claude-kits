@@ -33,10 +33,11 @@ auf: Er dient den Runden von folien_aendern und excel_skript als Vergleich, so e
 Pfade aus Cowork: Die VM bindet Ordner des Mac als /sessions/<id>/mnt/<Ordnername>/... ein. Ein solcher Pfad wird am
 Mac über den Ordnernamen gesucht (Heimordner, iCloud Drive, ~/Library/CloudStorage), nur ein eindeutiger Treffer zählt.
 
-Links: holen, anlegen, zeigen und uebertragen nennen zur Datei die Zeilen Link Datei und Link Ordner (computer:// mit
-dem Pfad am Mac, prozentkodiert), damit Claude sie ungefragt im Chat zeigt. In der VM kommt der Pfad am Mac aus
-vm.mac der config.json (Ordnername der Einbindung -> Ordner am Mac, ohne_server.py einrichten --mac), fehlt er dort,
-sagt eine Zeile Link, was fehlt.
+Pfad im Chat: holen, anlegen, zeigen und uebertragen nennen zur Datei die Zeile Pfad im Chat, die Claude ungefragt
+fett als reinen Text zeigt. Die App macht aus einem Pfad zu einer Datei am Mac selbst den Klick in den Finder,
+computer://-Links öffnen nur die Vorschau. Unter iCloud Drive gilt der Pfad ab dessen Wurzel (Downloads/...), sonst
+der Pfad am Mac. In der VM kommt er aus der Einbindung von iCloud Drive oder aus vm.mac der config.json (Ordnername
+der Einbindung -> Ordner am Mac, ohne_server.py einrichten --mac), fehlt er dort, sagt die Zeile, was fehlt.
 
 Schutz: Originale nur unter dem Heimordner, aus ~/Library nur iCloud Drive und CloudStorage, keine versteckten Ordner,
 keine Verweise, nur Dokumente (ENDUNGEN). zeigen nur unter den Ablage-Ordnern, öffnen nur Dokumente ohne Skripte und
@@ -57,7 +58,6 @@ import re
 import stat
 import subprocess
 import sys
-import urllib.parse
 import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
@@ -475,9 +475,10 @@ def cowork_pfad(kopie: Path, cfg: dict) -> str:
     return kopie.name
 
 
-# ---------- Links für den Chat ----------
-LINK_VORN = "computer://"
+# ---------- Pfad für den Chat ----------
 VM_ORT_RE = re.compile(r"/sessions/[^/]+/mnt/([^/]+)(/.*)?")
+ICLOUD_NAME = "com~apple~CloudDocs"
+ICLOUD_RE = re.compile(r"/Users/[^/]+/Library/Mobile Documents/com~apple~CloudDocs/(.+)")
 
 
 def vm_mac_orte(cfg: dict) -> dict:
@@ -501,27 +502,31 @@ def mac_ort(pfad: Path, cfg: dict) -> str:
     return ordner + (treffer.group(2) or "") if ordner else ""
 
 
-def link(mac: str, ordner: bool = False) -> str:
-    """computer:// mit dem Pfad am Mac: Leerzeichen %20, & %26, Gedankenstrich und Umlaute als UTF-8, ~ bleibt."""
-    text = urllib.parse.quote(mac, safe="/~")
-    return LINK_VORN + text + ("/" if ordner and not text.endswith("/") else "")
-
-
-def links(pfad: Path, cfg: dict) -> list:
-    """Zeilen Link Datei und Link Ordner für eine Datei, bei einem Ordner nur Link Ordner."""
+def chat_pfad(pfad: Path, cfg: dict) -> str:
+    """Pfad, den die App im Chat selbst zum Klick in den Finder macht: unter iCloud Drive ab dessen Wurzel
+    (Downloads/...), sonst der Pfad am Mac. In der VM ist eine Einbindung von iCloud Drive selbst schon die Wurzel.
+    Leer, wenn der Pfad am Mac unbekannt ist."""
+    treffer = VM_ORT_RE.fullmatch(str(pfad)) if VM else None
+    if treffer and treffer.group(1) == ICLOUD_NAME and treffer.group(2):
+        return treffer.group(2).lstrip("/")
     mac = mac_ort(pfad, cfg)
-    if not mac:
+    icloud = ICLOUD_RE.fullmatch(mac.rstrip("/")) if mac else None
+    return icloud.group(1) if icloud else mac.rstrip("/")
+
+
+def pfad_zeilen(pfad: Path, cfg: dict) -> list:
+    """Zeile Pfad im Chat: reiner Text, den Claude fett und ohne Markdown-Link oder computer:// zeigt."""
+    text = chat_pfad(pfad, cfg)
+    if not text:
         treffer = VM_ORT_RE.fullmatch(str(pfad))
         name = treffer.group(1) if treffer else str(pfad)
-        return [f"Link: fehlt, den Ordner {name} am Mac kennt die Einrichtung nicht (ohne_server.py einrichten --mac "
-                f"<Ordner am Mac>). Den Pfad nennen."]
-    if pfad.is_dir():
-        return [f"Link Ordner: {link(mac, ordner=True)}"]
-    return [f"Link Datei: {link(mac)}", f"Link Ordner: {link(os.path.dirname(mac), ordner=True)}"]
+        return [f"Pfad im Chat: fehlt, den Ordner {name} am Mac kennt die Einrichtung nicht (ohne_server.py "
+                f"einrichten --mac <Ordner am Mac>). Thema und Datei nennen."]
+    return [f"Pfad im Chat: {text}"]
 
 
-def links_zeigen(pfad: Path, cfg: dict) -> None:
-    print("\n".join(links(pfad, cfg)))
+def pfad_zeigen(pfad: Path, cfg: dict) -> None:
+    print("\n".join(pfad_zeilen(pfad, cfg)))
 
 
 def sicherungen_aufraeumen(wurzel: Path, tage: int, behalten: Path) -> None:
@@ -582,7 +587,7 @@ def cmd_holen(cfg: dict, bereich: str, thema: str, angabe: str, neu: bool) -> No
         if not neu:
             print(f"Arbeitskopie gibt es schon, darin weiterarbeiten: {kopie}")
             print(f"In Cowork: {cowork_pfad(kopie, cfg)}")
-            links_zeigen(kopie, cfg)
+            pfad_zeigen(kopie, cfg)
             print(f"Original: {quelle}")
             if schnell_geaendert(quelle, eintrag.get("stand") or {}):
                 print("Achtung: Das Original hat sich seit dem Holen geändert. Übertragen bricht dann ab, mit neu "
@@ -608,7 +613,7 @@ def cmd_holen(cfg: dict, bereich: str, thema: str, angabe: str, neu: bool) -> No
     herkunft_speichern(kopien)
     print(f"Arbeitskopie: {kopie}")
     print(f"In Cowork: {cowork_pfad(kopie, cfg)}")
-    links_zeigen(kopie, cfg)
+    pfad_zeigen(kopie, cfg)
     print(f"Original: {quelle}")
     print(f"Stand des Originals: {zeit_text(vorher.st_mtime)}" + (", frisch geholt" if vorhanden else ""))
 
@@ -701,7 +706,7 @@ def cmd_anlegen(cfg: dict, bereich: str, thema: str, datei: str, vorlage: str) -
     ausgang_aufraeumen(kopien)
     print(f"Neue Datei: {kopie}")
     print(f"In Cowork: {cowork_pfad(kopie, cfg)}")
-    links_zeigen(kopie, cfg)
+    pfad_zeigen(kopie, cfg)
     print(f"Vorlage: {quelle}" if quelle else "Aufgenommen, wie sie im Thema liegt")
     print("Kein Original, nicht übertragbar. Weitere Runden darin mit folien_aendern oder excel_skript, nie neu bauen.")
 
@@ -876,7 +881,7 @@ def cmd_uebertragen(cfg: dict, bereich: str, thema: str, datei: str, ausfuehren:
               "kopie_sha256": neu, "uebertragen": jetzt()})
     herkunft_speichern(kopien)
     print(f"Übertragen: {original}")
-    links_zeigen(original, cfg)
+    pfad_zeigen(original, cfg)
     print(f"Gleiche Datei am selben Ort, Links bleiben. Alter Stand gesichert: {alt_datei}{hinweis}")
 
 
@@ -905,9 +910,9 @@ def cmd_zeigen(cfg: dict, bereich: str, thema: str, angabe: str, finder: bool) -
         raise kit_basis.abbruch(f"Nicht gefunden: {pfad}.", FOLGE) from None
     if not in_ablage(echt, cfg):
         raise kit_basis.abbruch(f"Zeigen nur in der Ablage, nicht {echt.parent}.", FOLGE)
-    if VM:  # die VM kann am Mac nichts öffnen: Pfad und Links nennen, der Nutzer öffnet über den Link
-        print(f"In der VM nicht zu öffnen, Links im Chat zeigen: {echt}")
-        links_zeigen(echt, cfg)
+    if VM:  # die VM kann am Mac nichts öffnen: Pfad im Chat nennen, die App macht daraus den Klick in den Finder
+        print(f"In der VM nicht zu öffnen, Pfad im Chat zeigen: {echt}")
+        pfad_zeigen(echt, cfg)
         return
     dokument = echt.is_dir() or (echt.is_file() and echt.suffix.lower() in OEFFNEN_ENDUNGEN)
     im_finder = finder or not dokument
@@ -919,7 +924,7 @@ def cmd_zeigen(cfg: dict, bereich: str, thema: str, angabe: str, finder: bool) -
     if lauf.returncode != 0:
         raise kit_basis.abbruch(f"Öffnen nicht möglich: {' '.join(lauf.stderr.split())[:200]}.", FOLGE)
     print(f"{'Im Finder gezeigt' if im_finder else 'Geöffnet'}: {echt}")
-    links_zeigen(echt, cfg)
+    pfad_zeigen(echt, cfg)
 
 
 def main(argv=None):

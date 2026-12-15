@@ -10,7 +10,7 @@ Cloud-Session mit Gerätebrücke device_bash mit der Kopie dieses Skripts aus ei
   python3 ohne_server.py diagnose                          was die Umgebung kann, ändert nichts
   python3 ohne_server.py einrichten --ablage <Ordner> [--suche <Ordner>]... [--mac <Ordner am Mac>]...
                                                            VM: Datenordner <Ablage>/.office-daten mit config.json,
-                                                           --mac: Ordner am Mac je Einbindung, für die Links
+                                                           --mac: Ordner am Mac je Einbindung, für Pfad im Chat
   python3 ohne_server.py liste                             Werkzeuge mit Stufe und Angaben
   python3 ohne_server.py <werkzeug> '<JSON>'               wie das Werkzeug des Servers, JSON auch als @datei.json
   python3 ohne_server.py --freigabe <werkzeug> '<JSON>'    Stufe nachfrage, nur nach Ja des Nutzers im Chat
@@ -23,9 +23,10 @@ Datenordner: KITS_DATENORDNER, sonst in der VM der Ordner .office-daten in einem
 ihn an, so bleibt die Herkunft der Arbeitskopien über Sessions erhalten), am Mac der Standard des Servers. In der VM
 schreibt jeder Aufruf Pfade einer früheren Session in der config.json auf die laufende um.
 
-Links: Die Werkzeuge nennen zu jeder Datei Link Datei und Link Ordner (computer:// mit dem Pfad am Mac). Die VM kennt
-den Pfad am Mac nicht. einrichten --mac <Ordner am Mac> merkt ihn je eingebundenem Ordner (gleicher Name wie der
-Ordner unter /sessions/<id>/mnt/) in vm.mac der config.json.
+Pfad im Chat: Die Werkzeuge nennen zu jeder Datei die Zeile Pfad im Chat (unter iCloud Drive ab dessen Wurzel, sonst
+der Pfad am Mac). Ist iCloud Drive selbst eingebunden, reicht das. Sonst kennt die VM den Pfad am Mac nicht.
+einrichten --mac <Ordner am Mac> merkt ihn je eingebundenem Ordner (gleicher Name wie der Ordner unter
+/sessions/<id>/mnt/) in vm.mac der config.json.
 
 In der VM läuft der Motor mit dem Python der VM und ohne sandbox-exec: Die VM ist dort die Abschirmung.
 Exit-Codes: 0 ok, 1 Fehler, 2 Aufruf falsch, 3 Freigabe nötig.

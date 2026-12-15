@@ -146,42 +146,51 @@ class AblageTest(unittest.TestCase):
         self.assertEqual(eintrag["original"], str(self.original))
         self.assertEqual(eintrag["stand"]["groesse"], len(b"PK original"))
 
-    # ---------- Links für den Chat ----------
-    def test_links_bei_holen_zeigen_und_uebertragen(self):
+    # ---------- Pfad für den Chat ----------
+    def test_pfad_im_chat_bei_holen_zeigen_und_uebertragen(self):
         out, _ = self.holen()
-        datei = f"Link Datei: computer://{str(self.kopie).replace(' ', '%20')}"
-        ordner = f"Link Ordner: computer://{str(self.kopie.parent).replace(' ', '%20')}/"
+        datei = f"Pfad im Chat: {self.kopie}"
         self.assertIn(datei, out.splitlines())
-        self.assertIn(ordner, out.splitlines())
+        self.assertNotIn("computer://", out)
         self.assertIn(datei, self.holen()[0].splitlines())  # auch, wenn es sie schon gibt
         out, _ = self.lauf("zeigen", "--bereich=kunden", "--thema=Pitch Q4", "--", "Pitch.pptx")
         self.assertIn(datei, out.splitlines())
         out, _ = self.lauf("zeigen", "--bereich=kunden", "--thema=Pitch Q4")
-        self.assertEqual([z for z in out.splitlines() if z.startswith("Link")], [ordner])  # Ordner: nur Link Ordner
+        self.assertEqual([z for z in out.splitlines() if z.startswith("Pfad im Chat")],
+                         [f"Pfad im Chat: {self.kopie.parent}"])  # Ordner: der Ordner selbst
         self.kopie.write_bytes(b"PK neu")
         out, _ = self.lauf("--ausfuehren", "uebertragen", "--bereich=kunden", "--thema=Pitch Q4", "--", "Pitch.pptx")
-        self.assertIn(f"Link Datei: computer://{str(self.original).replace(' ', '%20')}", out.splitlines())
+        self.assertIn(f"Pfad im Chat: {self.original}", out.splitlines())
 
-    def test_link_kodierung(self):
-        mac = "/Users/ich/Library/CloudStorage/OneDrive-Firma&Co.KG/Team – Ä/~x/com~apple~CloudDocs/a b.pptx"
-        self.assertEqual(ablage.link(mac), "computer:///Users/ich/Library/CloudStorage/OneDrive-Firma%26Co.KG/"
-                                           "Team%20%E2%80%93%20%C3%84/~x/com~apple~CloudDocs/a%20b.pptx")
-        self.assertEqual(ablage.link("/Users/ich/A B", ordner=True), "computer:///Users/ich/A%20B/")
-        self.assertEqual(ablage.link("/Users/ich/A/", ordner=True), "computer:///Users/ich/A/")
+    def test_chat_pfad_ab_icloud_drive_sonst_am_mac(self):
+        icloud = "/Users/ich/Library/Mobile Documents/com~apple~CloudDocs"
+        with mock.patch.object(ablage, "VM", False):
+            for mac, erwartet in (
+                    (f"{icloud}/Downloads/Claude Work/T/a b.pdf", "Downloads/Claude Work/T/a b.pdf"),
+                    (f"{icloud}/Downloads/Claude Work/T/", "Downloads/Claude Work/T"),
+                    ("/Users/ich/Library/CloudStorage/OneDrive-Firma&Co.KG/Team – Ä/a.pptx",
+                     "/Users/ich/Library/CloudStorage/OneDrive-Firma&Co.KG/Team – Ä/a.pptx"),
+                    ("/Users/ich/Claude/T/a.pptx", "/Users/ich/Claude/T/a.pptx")):
+                with self.subTest(mac=mac):
+                    self.assertEqual(ablage.chat_pfad(Path(mac), {}), erwartet)
+                    self.assertEqual(ablage.pfad_zeilen(Path(mac), {}), [f"Pfad im Chat: {erwartet}"])
 
-    def test_links_in_der_vm_ueber_vm_mac(self):
-        cfg = {"vm": {"mac": {"Downloads": "/Users/ich/Downloads/", "Kaputt": "/sessions/x/mnt/K", "Leer": 3}}}
+    def test_pfad_im_chat_in_der_vm(self):
+        cfg = {"vm": {"mac": {"Downloads": "/Users/ich/Downloads/", "Kaputt": "/sessions/x/mnt/K", "Leer": 3,
+                              "Ablage": "/Users/ich/Library/Mobile Documents/com~apple~CloudDocs/Downloads/Ablage"}}}
         datei = Path("/sessions/s-1/mnt/Downloads/Claude Work/T/a.pptx")
         with mock.patch.object(ablage, "VM", True):
             self.assertEqual(ablage.mac_ort(datei, cfg), "/Users/ich/Downloads/Claude Work/T/a.pptx")
-            self.assertEqual(ablage.links(datei, cfg),
-                             ["Link Datei: computer:///Users/ich/Downloads/Claude%20Work/T/a.pptx",
-                              "Link Ordner: computer:///Users/ich/Downloads/Claude%20Work/T/"])
+            self.assertEqual(ablage.pfad_zeilen(datei, cfg), ["Pfad im Chat: /Users/ich/Downloads/Claude Work/T/a.pptx"])
+            self.assertEqual(ablage.chat_pfad(Path("/sessions/s-1/mnt/Ablage/T/a.pdf"), cfg), "Downloads/Ablage/T/a.pdf")
+            # iCloud Drive selbst eingebunden: ohne vm.mac schon die Wurzel
+            self.assertEqual(ablage.chat_pfad(Path("/sessions/s-1/mnt/com~apple~CloudDocs/Downloads/C/T/a.pdf"), {}),
+                             "Downloads/C/T/a.pdf")
             for fremd in ("/sessions/s-1/mnt/OneDrive/a.pptx", "/sessions/s-1/mnt/Kaputt/a.pptx",
                           "/sessions/s-1/mnt/uploads/a.pptx", "/tmp/a.pptx"):
                 with self.subTest(fremd=fremd):
                     self.assertEqual(ablage.mac_ort(Path(fremd), cfg), "")
-                    self.assertTrue(ablage.links(Path(fremd), cfg)[0].startswith("Link: fehlt"))
+                    self.assertTrue(ablage.pfad_zeilen(Path(fremd), cfg)[0].startswith("Pfad im Chat: fehlt"))
             self.assertEqual(ablage.mac_ort(datei, {"vm": []}), "")
 
     # ---------- Teilvergleich: nur Metadaten am Original neu (8.8) ----------

@@ -1,5 +1,5 @@
 # Datenblatt Plugin office
-Stand: 2026-12-15 · Version 8.7.0
+Stand: 2026-12-15 · Version 8.8.0
 
 Was das Plugin tut, welche Daten es berührt, wo sie liegen und wo die Grenzen sind. Einzelheiten zu Gefahren und Gegenmaßnahmen stehen in `SICHERHEIT.md` des Pakets, Aufbau und Einstellungen in `README.md`.
 
