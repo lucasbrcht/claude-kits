@@ -2,6 +2,12 @@
 
 Je Version, was sich für Nutzer ändert. Behobene Rückmeldungen mit der Nummer des Issues.
 
+## v8.10.1 (15.12.2026)
+
+`pflege` 7.4.1.
+
+- **Nach jedem Release (pflege):** Der Skill `paket` nennt nach jedem Push unter Deine Schritte `--apply` für jede Instanz, für die zweite mit `--einrichtung <name>`, und die Kontrolle mit `--pruefen`. So bleiben Einstellungen, CLAUDE.md und die Kopie von office überall aktuell.
+
 ## v8.10.0 (15.12.2026)
 
 `basis` 8.3.0, `apple` 8.4.0, `office` 8.7.0, `chat` 7.1.0, `pflege` 7.4.0. Befund aus dem Alltag: In einem Thread in der Cloud hat Claude eine WhatsApp-Nachricht nur als Text zum Kopieren geliefert, statt um die Verbindung zum Mac zu bitten.
