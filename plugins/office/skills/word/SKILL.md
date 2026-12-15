@@ -59,5 +59,5 @@ Bestehende Dokumente ändern, ohne das Original anzufassen. Die Werkzeuge kommen
 2. **Lesen.** `word_lesen`, bei langen Dokumenten erst mit `suche`.
 3. **Ändern.** `word_aendern`, alle Wünsche einer Runde in einem Aufruf.
 4. **Prüfen.** Geänderte Absätze mit `word_lesen` zurücklesen, dann `sprache`. `office_vorschau` nur, wenn Layout, Umbruch oder Tabellen betroffen sind.
-5. **Übergeben.** `arbeitskopie` mit `aktion` zeigen, im Chat den Pfad aus dem Werkzeug (`Pfad im Chat`) fett ohne Markdown-Link, die geänderten Stellen aus GEÄNDERT als Liste, Annahmen und offene Punkte.
+5. **Übergeben.** `arbeitskopie` mit `aktion` zeigen, im Chat die Übergabe wie im Skill `dateien` (Abschnitt Übergabe im Chat in dessen `references/ablage.md`): das Dokument mit `SendUserFile` als Karte (`attach`), den Pfad aus dem Werkzeug (`Pfad im Chat`) nur als Hinweis in Backticks, nie fett oder als Link ab `Downloads/`. Dazu die geänderten Stellen aus GEÄNDERT als Liste, Annahmen und offene Punkte.
 6. **Übertragen nur auf "übertragen"**, mit `arbeitskopie_uebertragen` nach dem Skill `dateien`.

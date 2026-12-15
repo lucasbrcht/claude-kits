@@ -33,10 +33,10 @@ auf: Er dient den Runden von folien_aendern und excel_skript als Vergleich, so e
 Pfade aus Cowork: Die VM bindet Ordner des Mac als /sessions/<id>/mnt/<Ordnername>/... ein. Ein solcher Pfad wird am
 Mac über den Ordnernamen gesucht (Heimordner, iCloud Drive, ~/Library/CloudStorage), nur ein eindeutiger Treffer zählt.
 
-Pfad im Chat: holen, anlegen, zeigen und uebertragen nennen zur Datei die Zeile Pfad im Chat, die Claude ungefragt
-fett als reinen Text zeigt. Die App macht aus einem Pfad zu einer Datei am Mac selbst den Klick in den Finder,
-computer://-Links öffnen nur die Vorschau. Unter iCloud Drive gilt der Pfad ab dessen Wurzel (Downloads/...), sonst
-der Pfad am Mac. In der VM kommt er aus der Einbindung von iCloud Drive oder aus vm.mac der config.json (Ordnername
+Pfad im Chat: holen, anlegen, zeigen und uebertragen nennen zur Datei die Zeile Pfad im Chat. Claude nennt ihn als
+Hinweis, den Klick zur Datei liefert die Karte aus SendUserFile (Skill dateien, references/ablage.md). Als Klick in
+den Finder taugt er nur in Cloud-Threads, deren verbundener Ordner iCloud Drive ist: dort fett als reiner Text, für
+Ordner und Office-Dateien. Unter iCloud Drive gilt der Pfad ab dessen Wurzel (Downloads/...), sonst der Pfad am Mac. In der VM kommt er aus der Einbindung von iCloud Drive oder aus vm.mac der config.json (Ordnername
 der Einbindung -> Ordner am Mac, ohne_server.py einrichten --mac), fehlt er dort, sagt die Zeile, was fehlt.
 
 Schutz: Originale nur unter dem Heimordner, aus ~/Library nur iCloud Drive und CloudStorage, keine versteckten Ordner,
@@ -503,7 +503,7 @@ def mac_ort(pfad: Path, cfg: dict) -> str:
 
 
 def chat_pfad(pfad: Path, cfg: dict) -> str:
-    """Pfad, den die App im Chat selbst zum Klick in den Finder macht: unter iCloud Drive ab dessen Wurzel
+    """Pfad als Hinweis im Chat, in Cloud-Threads mit iCloud Drive auch Klick in den Finder: unter iCloud Drive ab dessen Wurzel
     (Downloads/...), sonst der Pfad am Mac. In der VM ist eine Einbindung von iCloud Drive selbst schon die Wurzel.
     Leer, wenn der Pfad am Mac unbekannt ist."""
     treffer = VM_ORT_RE.fullmatch(str(pfad)) if VM else None
@@ -515,7 +515,7 @@ def chat_pfad(pfad: Path, cfg: dict) -> str:
 
 
 def pfad_zeilen(pfad: Path, cfg: dict) -> list:
-    """Zeile Pfad im Chat: reiner Text, den Claude fett und ohne Markdown-Link oder computer:// zeigt."""
+    """Zeile Pfad im Chat: reiner Text, Hinweis zur Karte aus SendUserFile, nie Markdown-Link oder computer://."""
     text = chat_pfad(pfad, cfg)
     if not text:
         treffer = VM_ORT_RE.fullmatch(str(pfad))
@@ -910,7 +910,7 @@ def cmd_zeigen(cfg: dict, bereich: str, thema: str, angabe: str, finder: bool) -
         raise kit_basis.abbruch(f"Nicht gefunden: {pfad}.", FOLGE) from None
     if not in_ablage(echt, cfg):
         raise kit_basis.abbruch(f"Zeigen nur in der Ablage, nicht {echt.parent}.", FOLGE)
-    if VM:  # die VM kann am Mac nichts öffnen: Pfad im Chat nennen, die App macht daraus den Klick in den Finder
+    if VM:  # die VM kann am Mac nichts öffnen: Pfad im Chat nennen, Claude sendet die Datei als Karte
         print(f"In der VM nicht zu öffnen, Pfad im Chat zeigen: {echt}")
         pfad_zeigen(echt, cfg)
         return

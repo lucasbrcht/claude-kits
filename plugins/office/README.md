@@ -72,7 +72,7 @@ python3 "<Paketordner>/plugins/pflege/paket.py" --werkzeuge "<Ordner>"
 | Datei | Aufgabe |
 |---|---|
 | `server.py` | Werkzeuge, Stufen, Umzug aus 7.3, Start des Motors unter `sandbox-exec` |
-| `ablage.py` | Arbeitskopien: `holen`, `liste`, `zeigen`, `uebertragen` mit Stand-Schutz (Prüfsumme), Sperrdatei von Office und Sicherung. Nennt zu jeder Datei `Pfad im Chat` (unter iCloud Drive ab dessen Wurzel, sonst Pfad am Mac), den die App zum Klick in den Finder macht |
+| `ablage.py` | Arbeitskopien: `holen`, `liste`, `zeigen`, `uebertragen` mit Stand-Schutz (Prüfsumme), Sperrdatei von Office und Sicherung. Nennt zu jeder Datei `Pfad im Chat` (unter iCloud Drive ab dessen Wurzel, sonst Pfad am Mac) als Hinweis, den Klick zur Datei liefert die Karte aus `SendUserFile` |
 | `sprache.py` | Sprache von .pptx und .docx prüfen und setzen, nur in der Ablage |
 | `office.py` | Vorschau (PDF, PNG) und Nachrechnen mit LibreOffice und pdftoppm, mit dem Python des Servers |
 | `ohne_server.py` | dieselben Werkzeuge ohne MCP, in der VM von Cowork oder über die Gerätebrücke, mit `diagnose` und `einrichten` |

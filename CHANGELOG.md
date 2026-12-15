@@ -2,6 +2,15 @@
 
 Je Version, was sich für Nutzer ändert. Behobene Rückmeldungen mit der Nummer des Issues.
 
+## v8.12.0 (15.12.2026)
+
+`office` 8.9.0, `basis` 8.3.1, `service` 7.2.6. Befund aus dem Alltag: Der fette Pfad ab `Downloads/` zeigt in Threads am Mac ins Leere, weil die App ihn gegen den Arbeitsordner der Session auflöst. Und auch ein funktionierender Finder-Link öffnet eine `.md` nur ungerendert in TextEdit.
+
+- **Übergabe im Chat (office, service):** Jede Datei, die Claude ablegt oder ändert, kommt mit `SendUserFile` als Karte in den Chat, auf claude.ai zusätzlich in `attached_outputs`. Markdown, PDF, Bilder und HTML mit Anzeige render, sie öffnen gerendert in Claude, am Mac und am iPhone. Office-Dateien mit attach, eine Vorschau als Bild dazu. Nach jeder Änderung sendet Claude die Datei erneut. Die Ablage bleibt die Quelle.
+- **Pfad nur als Hinweis (office, service):** in Backticks, nie fett oder als Link ab `Downloads/`. Finder-Links nur für Ordner und Office-Dateien und nur in Cloud-Threads mit verbundenem iCloud Drive, nach `device_commit_files`. Gilt in den Skills dateien, folien, excel, word und roadbook.
+- **Vorlage Profil (basis):** Die Regel Ergebnisdateien übergeben steht in der Vorlage für die Instructions.
+- **Update:** Claude einmal mit Cmd+Q beenden und neu öffnen. `--apply` je Instanz, die Instructions for Claude aus dem Profil neu übernehmen.
+
 ## v8.11.0 (15.12.2026)
 
 `office` 8.8.0. Befund aus dem Alltag: Ein Link mit `computer://` öffnet in claude.ai nur die Vorschau rechts, ohne lokale Datei bleibt sie leer. Ein Pfad als reiner Text zu einer Datei am Mac dagegen öffnet mit einem Klick den Finder.

@@ -14,19 +14,25 @@ Die Ablage gilt für jede Aufgabe mit Dateien, nicht nur für Office. Ihr Ordner
 - Quellen: Dateien des Nutzers, Anhänge, Downloads, die zur Aufgabe gehören.
 - Was ein späterer Durchlauf zum Weiterbauen braucht, etwa das HTML zu einem PDF oder ein Skript, das das Ergebnis erzeugt.
 
-Danach ungefragt den Pfad im Chat nennen, wie im nächsten Abschnitt.
+Danach ungefragt übergeben, wie im nächsten Abschnitt.
 
-## Pfad im Chat
+## Übergabe im Chat
 
-Jede Übergabe einer Datei nennt ihren Pfad als reinen Text, fett, ohne Markdown-Link und ohne `computer://`. Die App erkennt einen Pfad zu einer Datei, die am Mac liegt, und macht daraus selbst den Klick in den Finder. `computer://`-Links und Links auf Pfade der VM oder der Cloud öffnen nur die Vorschau, ohne lokale Datei bleibt sie leer.
+Jede Datei, die du ablegst oder änderst, bekommt im Chat einen Klick, der überall geht: die Karte. Die Datei in der Ablage bleibt die Quelle, die Karte ist eine Kopie, der Pfad nur ein Hinweis.
 
 Gilt für Ergebnisse in der Ablage, Arbeitskopien, das Original nach übertragen und neue Dateien.
 
-- Die Werkzeuge von office geben die Zeile `Pfad im Chat:` fertig aus: den Text dahinter unverändert und fett übernehmen.
-- Für Dateien, die du selbst schreibst: unter iCloud Drive der Pfad ab dessen Wurzel (`**Downloads/<Ablage>/<Thema>/<Datei>**`), sonst der Pfad am Mac (`/Users/...`). Nie der Pfad der VM (`/sessions/.../mnt/...`) oder der Cloud (`/mnt/...`). Steht der Ordner am Mac nirgends, Thema und Datei nennen, nicht raten.
-- Cloud-Session mit Gerätebrücke: die Datei erst per `device_commit_files` in den Themenordner am Mac schreiben, dann den Pfad nennen. Eine Datei nur in der Cloud bekommt keinen Klick. Die Datei-Karte (`attached_outputs`) nur zusätzlich, fürs iPhone.
-- SharePoint und OneDrive: der Pfad des im Finder synchronisierten Ordners (`~/Library/CloudStorage/...`), nie die Web-URL.
-- Sagt die Zeile `Pfad im Chat: fehlt`, kennt die Einrichtung den Ordner am Mac nicht: Thema und Datei nennen und den Ordner nach `ohne-server.md` nachtragen.
+1. **Karte, immer:** nach dem Ablegen und nach jeder Änderung die Datei mit `SendUserFile` senden.
+   - Was Claude anzeigen kann (Markdown, PDF, Bilder, HTML, SVG, Text, CSV): Anzeige `render`. Die Karte öffnet die Datei gerendert in Claude, am Mac und am iPhone. So öffnet eine `.md` nicht ungerendert in TextEdit.
+   - Office-Dateien und alles andere: Anzeige `attach`. Gibt es eine Vorschau aus `office_vorschau`, das Bild zusätzlich mit `render`.
+   - In Threads auf claude.ai den Pfad, den `SendUserFile` unter `/mnt/project-files/` meldet, zusätzlich als Karte in `attached_outputs` an die Antwort hängen.
+   - Die Karte zeigt den Stand beim Senden. Nach jeder Änderung die Datei erneut senden, sonst zeigt sie den alten Stand.
+2. **Pfad nur als Hinweis:** einmal in Backticks, ab dem Ordner der Ablage (`<Ablage>/<Thema>/<Datei>`). Nie fett, nie als Markdown-Link, nie mit `computer://`, nie als relativen Pfad ab `Downloads/`. Die App löst einen relativen Pfad gegen den Arbeitsordner der Session auf. In Threads am Mac (Arbeitsordner etwa der Kontextordner) zeigt er deshalb ins Leere. Nie der Pfad der VM (`/sessions/.../mnt/...`) oder der Cloud (`/mnt/...`) als Hinweis.
+3. **Finder-Link nur für Ordner und Office-Dateien**, und nur in Cloud-Threads, deren verbundener Ordner iCloud Drive ist: die Datei erst per `device_commit_files` in den Themenordner am Mac schreiben, dann den Pfad ab der Wurzel von iCloud Drive fett als reinen Text (`**Downloads/<Ablage>/<Thema>/<Datei>**`, bei den Werkzeugen von office die Zeile `Pfad im Chat`). Die App macht daraus den Klick in den Finder. In allen anderen Threads keinen Finder-Link: Am Mac öffnet `arbeitskopie` mit `zeigen` eine Office-Datei direkt, die Karte aus Schritt 1 ist der Klick.
+
+- Die Werkzeuge von office geben die Zeile `Pfad im Chat:` aus. Sie ist der Hinweis aus Schritt 2 und nur in Schritt 3 der Finder-Link.
+- SharePoint und OneDrive: als Hinweis der Pfad des im Finder synchronisierten Ordners (`~/Library/CloudStorage/...`), nie die Web-URL.
+- Sagt die Zeile `Pfad im Chat: fehlt`, kennt die Einrichtung den Ordner am Mac nicht: Thema und Datei nennen und den Ordner nach `ohne-server.md` nachtragen. Die Karte geht trotzdem.
 
 ## Überarbeiten heißt überschreiben
 
@@ -45,4 +51,4 @@ Legt der Nutzer Dateien in ein Thema, sind das seine Quellen für dieses Thema. 
 
 ## Ohne Ordner
 
-Am Telefon und in Sitzungen ohne Zugriff auf den Mac gibt es keine Ablage. Dann die Datei im Chat liefern. In Cowork ohne eingebundenen Ordner den Nutzer bitten, den Ordner der Ablage oder den darüber als Ordner hinzuzufügen.
+Am Telefon und in Sitzungen ohne Zugriff auf den Mac gibt es keine Ablage. Dann die Datei mit `SendUserFile` als Karte liefern, wie oben in Schritt 1. In Cowork ohne eingebundenen Ordner den Nutzer bitten, den Ordner der Ablage oder den darüber als Ordner hinzuzufügen.

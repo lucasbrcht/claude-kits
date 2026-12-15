@@ -90,7 +90,7 @@ Nie `--freigabe` ohne dieses Ja im selben Gespräch, nie für eine andere Datei 
 ## Unterschiede zum Mac
 
 - Pfade sind die der VM: `$HOME/mnt/<Ordner>/...`, ausgeschrieben `/sessions/.../mnt/<Ordner>/...`. Im JSON immer ausgeschrieben, wie `diagnose` sie nennt: `$HOME` ersetzt die Shell in einfachen Anführungszeichen nicht. Sie gelten hier auch für `folien_lesen`, `folien_pruefen` und `word_lesen`.
-- `arbeitskopie` mit `zeigen` öffnet nichts, es nennt die Zeile `Pfad im Chat`. Den Text dahinter fett im Chat ausgeben, ohne Markdown-Link: Die App macht daraus den Klick in den Finder.
+- `arbeitskopie` mit `zeigen` öffnet nichts, es nennt die Zeile `Pfad im Chat`. Übergeben nach `ablage.md`, Abschnitt Übergabe im Chat: die Datei mit `SendUserFile` als Karte, den Pfad als Hinweis. Fett als Finder-Link nur bei Ordnern und Office-Dateien, wenn iCloud Drive der verbundene Ordner ist.
 - Der Pfad im Chat ist nie der Pfad der VM. Steht `Pfad im Chat: fehlt`, `--mac` oben nachholen.
 - `office_vorschau` nennt die Bilder in Zeilen `Bild: <Pfad>`. In Stufe 2 mit Read ansehen. In Stufe 3 liegen sie am Mac und Read sieht sie nicht: über Text prüfen und die Sichtprüfung dem Nutzer überlassen, nicht in die Cloud-Umgebung holen.
 - Der Motor läuft mit dem Python der VM und ohne die Sandbox von macOS: Die VM ist die Abschirmung. Code für `excel_skript` und `skript` in `folien_aendern` und `word_aendern` deshalb nur für den Auftrag, ohne Netz, ohne Dateien außerhalb der Arbeitskopie.
